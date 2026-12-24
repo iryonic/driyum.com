@@ -71,7 +71,9 @@
                     <li><a href="<?php echo get_url('about'); ?>" class="hover:text-white hover:translate-x-2 transition-transform inline-block">Our Story</a></li>
                     <li><a href="<?php echo get_url('track'); ?>" class="hover:text-white hover:translate-x-2 transition-transform inline-block">Track Order</a></li>
                     <li><a href="<?php echo get_url('contact'); ?>" class="hover:text-white hover:translate-x-2 transition-transform inline-block">Contact Us</a></li>
-                    <li><a href="<?php echo get_url('privacy-policy'); ?>" class="hover:text-white hover:translate-x-2 transition-transform inline-block">Privacy & Terms</a></li>
+                    <li><a href="<?php echo get_url('privacy-policy'); ?>" class="hover:text-white hover:translate-x-2 transition-transform inline-block">Privacy Policy</a></li>
+                    <li><a href="<?php echo get_url('terms-conditions'); ?>" class="hover:text-white hover:translate-x-2 transition-transform inline-block">Terms & Conditions</a></li>
+                    <li><a href="<?php echo get_url('refund-policy'); ?>" class="hover:text-white hover:translate-x-2 transition-transform inline-block">Refund Policy</a></li>
                     <li><a href="<?php echo get_url('account'); ?>" class="hover:text-white hover:translate-x-2 transition-transform inline-block">My Account</a></li>
                 </ul>
             </div>
@@ -284,46 +286,89 @@
 </style>
 
 <script>
-    // DEFINE TOGGLE FUNCTION IMMEDIATELY FOR DOCK RELIABILITY
-    window.toggleMobileMenuDrawer = function() {
+    // DEFINE TOGGLE FUNCTION IMMEDIATELY FOR DOCK & TOPBAR RELIABILITY
+    window.toggleMobileMenuDrawer = function(forceOpen) {
         const overlay = document.getElementById('mobile-menu-overlay');
         const drawer = document.getElementById('mobile-menu-drawer');
         const bottomNavBtn = document.getElementById('mobile-menu-trigger-btn');
+        const topNavBtn = document.getElementById('mobile-top-menu-btn');
         
         if (!overlay || !drawer) return;
 
         const isHidden = overlay.classList.contains('hidden');
-        if (isHidden) {
+        const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
+
+        if (shouldOpen && isHidden) {
             overlay.classList.remove('hidden');
             void overlay.offsetWidth;
             overlay.style.opacity = '1';
             drawer.style.transform = 'translateX(0)';
             document.body.style.overflow = 'hidden';
 
-            // Sync Bottom Nav Button
             if (bottomNavBtn) {
                 bottomNavBtn.classList.add('active');
                 const icon = bottomNavBtn.querySelector('i');
                 const label = bottomNavBtn.querySelector('span');
-                if(icon) icon.className = 'fas fa-times';
-                if(label) label.textContent = 'Close';
+                if (icon) icon.className = 'fas fa-times';
+                if (label) label.textContent = 'Close';
             }
-        } else {
+            if (topNavBtn) {
+                topNavBtn.setAttribute('aria-expanded', 'true');
+                const topIcon = topNavBtn.querySelector('i');
+                if (topIcon) topIcon.className = 'fas fa-times text-base';
+            }
+        } else if (!shouldOpen && !isHidden) {
             overlay.style.opacity = '0';
             drawer.style.transform = 'translateX(-100%)';
             setTimeout(() => overlay.classList.add('hidden'), 300);
             document.body.style.overflow = '';
 
-            // Sync Bottom Nav Button
             if (bottomNavBtn) {
                 bottomNavBtn.classList.remove('active');
                 const icon = bottomNavBtn.querySelector('i');
                 const label = bottomNavBtn.querySelector('span');
-                if(icon) icon.className = 'fas fa-bars';
-                if(label) label.textContent = 'Menu';
+                if (icon) icon.className = 'fas fa-bars';
+                if (label) label.textContent = 'Menu';
+            }
+            if (topNavBtn) {
+                topNavBtn.setAttribute('aria-expanded', 'false');
+                const topIcon = topNavBtn.querySelector('i');
+                if (topIcon) topIcon.className = 'fas fa-bars text-base';
             }
         }
     };
+
+    // Close drawer with Escape and support touch-tap toggle for Categories mega-menu on tablets
+    document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const overlay = document.getElementById('mobile-menu-overlay');
+                if (overlay && !overlay.classList.contains('hidden')) {
+                    window.toggleMobileMenuDrawer(false);
+                }
+                const mega = document.getElementById('desktop-categories-trigger');
+                if (mega) mega.classList.remove('is-open');
+            }
+        });
+
+        const megaTrigger = document.getElementById('desktop-categories-trigger');
+        if (megaTrigger) {
+            const triggerLink = megaTrigger.querySelector('a');
+            if (triggerLink && window.matchMedia && window.matchMedia('(hover: none)').matches) {
+                triggerLink.addEventListener('click', function(e) {
+                    if (!megaTrigger.classList.contains('is-open')) {
+                        e.preventDefault();
+                        megaTrigger.classList.add('is-open');
+                    }
+                });
+            }
+            document.addEventListener('click', function(e) {
+                if (!megaTrigger.contains(e.target)) {
+                    megaTrigger.classList.remove('is-open');
+                }
+            });
+        }
+    });
 </script>
 
 <div id="driyum-mobile-dock-v2">

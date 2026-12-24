@@ -1,543 +1,625 @@
-<?php
-// Functionality checks
-require_once 'includes/affiliate_tracker.php'; // Affiliate Tracking
-$is_logged_in = isset($_SESSION['user_id']); // Assuming session format
+    <?php
+    // Functionality checks
+    require_once 'includes/affiliate_tracker.php'; // Affiliate Tracking
+    $is_logged_in = isset($_SESSION['user_id']); // Assuming session format
 
-try {
-    // Maintenance Mode Check
-    $maintenance = get_setting('maintenance_mode', 'off');
-    if ($maintenance === 'on' && !isset($_SESSION['is_admin']) && basename($_SERVER['PHP_SELF']) !== 'maintenance.php' && strpos($_SERVER['PHP_SELF'], 'admin/') === false) {
-        header("Location: " . get_url('maintenance.php'));
-        exit;
-    }
-
-    // Fetch Dynamic Settings
-    $store_name = get_setting('store_name', 'DRIYUM');
-    $announcement_raw = get_setting('announcement_text', '🚀 Free Shipping on All Orders Over ₹499 • 🌿 100% Organic & Natural');
-    $announcement_bg = get_setting('announcement_bg_color', '#004f42');
-    
-    // Convert popular emojis to FA icons for premium feel
-    $announcement_raw = str_replace(
-        ['🚀', '🌿', '✨', '⚡', '📦'], 
-        ['<i class="fas fa-bolt text-[#19DC7E] mr-2"></i>', '<i class="fas fa-leaf text-[#19DC7E] mr-2"></i>', '<i class="fas fa-star text-[#19DC7E] mr-2"></i>', '<i class="fas fa-bolt text-[#19DC7E] mr-2"></i>', '<i class="fas fa-box text-[#19DC7E] mr-2"></i>'], 
-        $announcement_raw
-    );
-    
-    $announcement_parts = explode('•', $announcement_raw);
-
-    // Support & Social Settings
-    $support_phone = get_setting('support_phone', '+91 9419809801');
-    $support_email = get_setting('support_email', 'contact@driyum.com');
-    // Run periodic tasks (Abandoned cart reminders, etc)
-    run_crons();
-} catch (Throwable $e) {
-    // Silence DB errors in header and use safe defaults
-    $store_name = 'DRIYUM';
-    $announcement_parts = ['🚀 Welcome to Driyum • 🌿 All Organic Goodness'];
-    $support_phone = '+91 9419809801';
-    $support_email = 'contact@driyum.com';
-}
-?>
-
-<!-- Global SEO tags are handled in head.php -->
-<?php
-// Header specific logic if needed
-?>
-
-<!-- ULTRA FUN PREMIUM PRELOADER -->
-<style>
-    #premium-preloader {
-        position: fixed;
-        inset: 0;
-        background-color: #FFFBEB;
-        z-index: 200000;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.6s cubic-bezier(0.85, 0, 0.15, 1);
-        overflow: hidden;
-    }
-    #premium-preloader.hide {
-        opacity: 0;
-        visibility: hidden;
-        transform: scale(1.2); /* Zoom reveal effect */
-    }
-    .loader-content {
-        text-align: center;
-        animation: loader-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        position: relative;
-        z-index: 10;
-    }
-    
-    /* Sparkle Background */
-    .loader-bg-sparkles {
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        opacity: 0.4;
-    }
-    
-    .loader-logo-wrap {
-        position: relative;
-        display: inline-block;
-        margin-bottom: 25px;
-    }
-    .loader-logo-main {
-        width: 110px;
-        animation: loader-bounce 0.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
-        z-index: 2;
-        position: relative;
-    }
-    .loader-logo-shadow {
-        width: 60px;
-        height: 6px;
-        background: rgba(0,0,0,0.05);
-        border-radius: 50%;
-        margin: -10px auto 0;
-        animation: shadow-pulse 0.8s ease-in-out infinite alternate;
-    }
-    
-    /* Fun Floating Emojis */
-    .floating-emoji {
-        position: absolute;
-        font-size: 28px;
-        opacity: 0;
-        pointer-events: none;
-        animation: emoji-float-pro 4s ease-in-out infinite;
-    }
-    @keyframes emoji-float-pro {
-        0% { transform: translate(0, 0) scale(0.5) rotate(0deg); opacity: 0; }
-        20% { opacity: 0.8; transform: translate(var(--tw-x1), var(--tw-y1)) scale(1.2) rotate(10deg); }
-        80% { opacity: 0.8; transform: translate(var(--tw-x2), var(--tw-y2)) scale(1) rotate(-10deg); }
-        100% { transform: translate(var(--tw-x3), var(--tw-y3)) scale(0.5) rotate(0deg); opacity: 0; }
-    }
-
-    @keyframes loader-bounce {
-        from { transform: translateY(0); }
-        to { transform: translateY(-30px); }
-    }
-    @keyframes shadow-pulse {
-        from { transform: scale(1); opacity: 0.2; }
-        to { transform: scale(1.5); opacity: 0.05; }
-    }
-
-    .loader-funny-text {
-        font-family: 'Delius', cursive;
-        font-weight: 700;
-        color: #111827;
-        font-size: 15px;
-        margin-bottom: 20px;
-        height: 24px;
-        display: block;
-        transition: all 0.3s;
-        filter: blur(0px);
-    }
-    .loader-funny-text.blur {
-        filter: blur(4px);
-        opacity: 0;
-        transform: translateY(-5px);
-    }
-
-    .chunky-loader-bar-wrap {
-        width: 160px;
-        height: 8px;
-        background: #f1f5f9;
-        border-radius: 20px;
-        margin: 0 auto;
-        overflow: hidden;
-        border: 2px solid white;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.05);
-    }
-    .chunky-loader-fill {
-        height: 100%;
-        background: #19DC7E;
-        box-shadow: 0 0 15px rgba(25, 220, 126, 0.5);
-        animation: progress-shimmer 1.5s infinite linear;
-        width: 100%;
-        transform-origin: left;
-    }
-</style>
-
-<div id="premium-preloader">
-    <div class="loader-bg-sparkles" id="sparkle-wrap"></div>
-    
-    <div class="loader-content">
-        <!-- Floating icons for fun (No emojis for premium feel) -->
-        <span class="floating-emoji text-[#19DC7E]" style="--tw-x1:-60px; --tw-y1:-80px; --tw-x2:-80px; --tw-y2:-140px; --tw-x3:-100px; --tw-y3:-200px; left:0; top:0; animation-delay:0s;"><i class="fas fa-seedling"></i></span>
-        <span class="floating-emoji text-pink-400" style="--tw-x1:60px; --tw-y1:-70px; --tw-x2:90px; --tw-y2:-120px; --tw-x3:120px; --tw-y3:-180px; right:0; top:10px; animation-delay:0.5s;"><i class="fas fa-apple-whole"></i></span>
-        <span class="floating-emoji text-amber-500" style="--tw-x1:-50px; --tw-y1:60px; --tw-x2:-70px; --tw-y2:110px; --tw-x3:-90px; --tw-y3:160px; left:20px; bottom:20px; animation-delay:1s;"><i class="fas fa-cookie-bite"></i></span>
-        <span class="floating-emoji text-emerald-400" style="--tw-x1:50px; --tw-y1:50px; --tw-x2:70px; --tw-y2:100px; --tw-x3:90px; --tw-y3:150px; right:20px; bottom:0px; animation-delay:1.5s;"><i class="fas fa-leaf"></i></span>
-        
-        <div class="loader-logo-wrap">
-            <img src="<?php echo get_url('assets/images/logoicon.png'); ?>" alt="Loading..." class="loader-logo-main">
-            <div class="loader-logo-shadow"></div>
-        </div>
-        
-        <span class="loader-funny-text" id="loader-msg">Getting the flavor ready...</span>
-        
-        <div class="chunky-loader-bar-wrap">
-            <div class="chunky-loader-fill"></div>
-        </div>
-    </div>
-</div>
-
-<script>
-    const messages = [
-        "Waking up the fruits...",
-        "Measuring the crunch level...",
-        "Adding a pinch of Kashmir...",
-        "Testing for deliciousness...",
-        "Almost flavor-ready!"
-    ];
-    let msgIndex = 0;
-    const msgEl = document.getElementById('loader-msg');
-    
-    const cycleText = setInterval(() => {
-        if(msgEl) {
-            msgEl.classList.add('blur');
-            setTimeout(() => {
-                msgIndex = (msgIndex + 1) % messages.length;
-                msgEl.innerText = messages[msgIndex];
-                msgEl.classList.remove('blur');
-            }, 300);
+    try {
+        // Maintenance Mode Check
+        $maintenance = get_setting('maintenance_mode', 'off');
+        if ($maintenance === 'on' && !isset($_SESSION['is_admin']) && basename($_SERVER['PHP_SELF']) !== 'maintenance.php' && strpos($_SERVER['PHP_SELF'], 'admin/') === false) {
+            header("Location: " . get_url('maintenance.php'));
+            exit;
         }
-    }, 1200);
 
-    // Create subtle sparkles
-    const sparkleWrap = document.getElementById('sparkle-wrap');
-    if(sparkleWrap) {
-        for(let i=0; i<30; i++) {
-            const sparkle = document.createElement('div');
-            sparkle.style.position = 'absolute';
-            sparkle.style.width = '2px';
-            sparkle.style.height = '2px';
-            sparkle.style.background = '#19DC7E';
-            sparkle.style.borderRadius = '50%';
-            sparkle.style.left = Math.random() * 100 + '%';
-            sparkle.style.top = Math.random() * 100 + '%';
-            sparkle.style.opacity = Math.random();
-            sparkle.style.animation = `pulse ${1 + Math.random() * 2}s infinite alternate`;
-            sparkleWrap.appendChild(sparkle);
-        }
-    }
-
-    function hidePreloader() {
-        const preloader = document.getElementById('premium-preloader');
-        if (preloader && !preloader.dataset.hidden) {
-            clearInterval(cycleText);
-            preloader.dataset.hidden = true;
-            preloader.classList.add('hide');
-            setTimeout(() => preloader.remove(), 700);
-        }
-    }
-    
-    window.addEventListener('load', hidePreloader);
-    setTimeout(hidePreloader, 4500); 
-</script>
-
-<!-- INFINITE MARQUEE -->
-<div class="text-white overflow-hidden py-1.5 md:py-2.5 relative z-[40] border-b border-[#19DC7E]/30 font-cute" style="background-color: <?php echo $announcement_bg; ?>;">
-    
-
-    <div class="flex whitespace-nowrap animate-[marquee_20s_linear_infinite] hover:[animation-play-state:paused] items-center">
-        <?php for($i=0; $i<10; $i++): ?>
-            <?php foreach($announcement_parts as $msg): ?>
-                <div class="flex items-center gap-3 mx-6">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#19DC7E] animate-pulse"></span>
-                    <span class="font-heading font-bold text-xs tracking-widest uppercase text-white">
-                        <?php echo trim($msg); ?>
-                    </span>
-                    <i class="fas fa-star text-[8px] text-[#19DC7E]/50 ml-3"></i>
-                </div>
-            <?php endforeach; ?>
-        <?php endfor; ?>
-    </div>
-</div>
-
-<style>
-@keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-</style>
-
-<!-- DESKTOP HEADER -->
-<header class="hidden md:block sticky top-0 z-[100] bg-white/80 backdrop-blur-xl border-b border-gray-100 transition-all shadow-sm">
-    <div class="container mx-auto px-4 lg:px-8 h-20 lg:h-20 flex items-center justify-between">
+        // Fetch Dynamic Settings
+        $store_name = get_setting('store_name', 'DRIYUM');
+        $announcement_raw = get_setting('announcement_text', '🚀 Free Shipping on All Orders Over ₹499 • 🌿 100% Organic & Natural');
+        $announcement_bg = get_setting('announcement_bg_color', '#004f42');
         
-        <!-- Logo -->
-        <a href="<?php echo get_url(''); ?>" class="flex items-center gap-2 group shrink-0" aria-label="<?php echo $store_name; ?> - Home">
-            <img src="<?php echo get_url('assets/images/logo.svg'); ?>" alt="<?php echo $store_name; ?> Logo" width="100" height="100" class="w-20 lg:w-24">
-        </a>
+        // Convert popular emojis to FA icons for premium feel
+        $announcement_raw = str_replace(
+            ['🚀', '🌿', '✨', '⚡', '📦'], 
+            ['<i class="fas fa-bolt text-[#19DC7E] mr-2"></i>', '<i class="fas fa-leaf text-[#19DC7E] mr-2"></i>', '<i class="fas fa-star text-[#19DC7E] mr-2"></i>', '<i class="fas fa-bolt text-[#19DC7E] mr-2"></i>', '<i class="fas fa-box text-[#19DC7E] mr-2"></i>'], 
+            $announcement_raw
+        );
+        
+        $announcement_parts = explode('•', $announcement_raw);
 
-        <!-- Navigation with Mega Menu -->
-        <nav class="h-full flex items-center gap-3 lg:gap-8 overflow-hidden" aria-label="Desktop Navigation">
-            
-            <a href="<?php echo get_url('shop'); ?>" class="font-heading font-semibold text-black hover:text-[#19DC7E] transition whitespace-nowrap text-sm ">Shop</a>
-            
-            
-            <!-- MEGA MENU TRIGGER -->
-            <div class="mega-menu-trigger h-full flex items-center cursor-pointer group">
-                <a href="<?php echo get_url('shop'); ?>" class="font-heading font-semibold text-black group-hover:text-[#19DC7E] transition py-2 whitespace-nowrap text-sm ">
-                     Categories <i class="fas fa-chevron-down ml-1 text-[10px] opacity-50" aria-hidden="true"></i>
-                </a>
-                
-                <!-- MEGA MENU CONTENT -->
-                <div class="mega-menu">
-                    <div class="container mx-auto grid grid-cols-4 gap-8">
-                        <?php 
-                        try {
-                            $header_cats = array_slice(get_all_categories(), 0, 3);
-                            foreach($header_cats as $cat): 
-                            ?>
-                            <div>
-                                <h4 class="text-[#19DC7E] mb-4 text-lg font-heading"><?php echo htmlspecialchars($cat['name']); ?></h4>
-                                <ul class="space-y-2 font-sans text-gray-500">
-                                    <?php 
-                                    $cat_prods = fetch_all("SELECT id, name, slug FROM products WHERE category_id = ? AND is_active = 1 ORDER BY CASE WHEN stock > 0 THEN 0 ELSE 1 END ASC, created_at DESC LIMIT 3", [$cat['id']]);
-                                    if(empty($cat_prods)):
-                                    ?>
-                                        <li class="text-xs opacity-50">Coming Soon...</li>
-                                    <?php else: ?>
-                                        <?php foreach($cat_prods as $cp): ?>
-                                        <li><a href="<?php echo get_url('product/' . $cp['slug']); ?>" class="hover:text-black hover:translate-x-1 transition-transform inline-block"><?php echo htmlspecialchars($cp['name']); ?></a></li>
-                                        <?php endforeach; ?>
-                                    <?php endif; ?>
-                                    <li><a href="<?php echo get_url('category/' . $cat['slug']); ?>" class="text-[10px] font-black uppercase text-[#19DC7E] hover:underline mt-2 inline-block">View All</a></li>
-                                </ul>
-                            </div>
-                            <?php endforeach; ?>
+        // Support & Social Settings
+        $support_phone = get_setting('support_phone', '+91 9419809801');
+        $support_email = get_setting('support_email', 'contact@driyum.com');
+        // Run periodic tasks (Abandoned cart reminders, etc)
+        run_crons();
+    } catch (Throwable $e) {
+        // Silence DB errors in header and use safe defaults
+        $store_name = 'DRIYUM';
+        $announcement_parts = ['🚀 Welcome to Driyum • 🌿 All Organic Goodness'];
+        $support_phone = '+91 9419809801';
+        $support_email = 'contact@driyum.com';
+    }
+    ?>
 
-                            <!-- Highlight (Featured Product) -->
-                            <?php 
-                            $highlight = fetch_one("SELECT id, name, slug, image FROM products WHERE is_active = 1 AND is_featured = 1 ORDER BY CASE WHEN stock > 0 THEN 0 ELSE 1 END ASC, RAND() LIMIT 1");
-                            if(!$highlight) $highlight = fetch_one("SELECT id, name, slug, image FROM products WHERE is_active = 1 ORDER BY CASE WHEN stock > 0 THEN 0 ELSE 1 END ASC, created_at DESC LIMIT 1");
-                            
-                            if($highlight):
-                            ?>
-                            <div class="bg-[#f0fdf4] rounded-2xl p-6 flex gap-4 items-center border border-[#19DC7E]/20">
-                                <div class="flex-1">
-                                    <span class="badge bg-[#19DC7E] text-white mb-2 inline-block">FEATURED</span>
-                                    <h3 class="text-xl mb-2 font-heading line-clamp-2"><?php echo $highlight['name']; ?></h3>
-                                    <a href="<?php echo get_url('product/' . $highlight['slug']); ?>" class="btn-chunky bg-white text-black text-[10px] py-2 px-4 shadow-sm border-2 border-gray-100 hover:border-[#19DC7E]">Shop Now</a>
-                                </div>
-                                <img src="<?php echo get_url(ltrim($highlight['image'], './')); ?>" alt="<?php echo $highlight['name']; ?>" width="80" height="80" class="w-20 h-20 object-contain rounded-xl mix-blend-multiply">
-                            </div>
-                            <?php endif; ?>
-                        <?php } catch (Throwable $e) { ?>
-                            <div class="col-span-4 py-8 text-center text-gray-400 font-bold uppercase tracking-widest text-xs">
-                                <i class="fa-solid fa-cart-shopping mb-3 text-2xl block text-[#19DC7E]/30"></i>
-                                Ready to Browse? <br>
-                                <a href="<?php echo get_url('shop'); ?>" class="text-[#19DC7E] underline hover:text-black">Enter Driyum Shop</a>
-                            </div>
-                        <?php } ?>
-                    </div>
-                </div>
+    <!-- Global SEO tags are handled in head.php -->
+    <?php
+    // Header specific logic if needed
+    ?>
+
+    <!-- ULTRA FUN PREMIUM PRELOADER -->
+    <style>
+        #premium-preloader {
+            position: fixed;
+            inset: 0;
+            background-color: #FFFBEB;
+            z-index: 200000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.6s cubic-bezier(0.85, 0, 0.15, 1);
+            overflow: hidden;
+        }
+        #premium-preloader.hide {
+            opacity: 0;
+            visibility: hidden;
+            transform: scale(1.2); /* Zoom reveal effect */
+        }
+        .loader-content {
+            text-align: center;
+            animation: loader-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            position: relative;
+            z-index: 10;
+        }
+        
+        /* Sparkle Background */
+        .loader-bg-sparkles {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            opacity: 0.4;
+        }
+        
+        .loader-logo-wrap {
+            position: relative;
+            display: inline-block;
+            margin-bottom: 25px;
+        }
+        .loader-logo-main {
+            width: 110px;
+            animation: loader-bounce 0.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+            z-index: 2;
+            position: relative;
+        }
+        .loader-logo-shadow {
+            width: 60px;
+            height: 6px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 50%;
+            margin: -10px auto 0;
+            animation: shadow-pulse 0.8s ease-in-out infinite alternate;
+        }
+        
+        /* Fun Floating Emojis */
+        .floating-emoji {
+            position: absolute;
+            font-size: 28px;
+            opacity: 0;
+            pointer-events: none;
+            animation: emoji-float-pro 4s ease-in-out infinite;
+        }
+        @keyframes emoji-float-pro {
+            0% { transform: translate(0, 0) scale(0.5) rotate(0deg); opacity: 0; }
+            20% { opacity: 0.8; transform: translate(var(--tw-x1), var(--tw-y1)) scale(1.2) rotate(10deg); }
+            80% { opacity: 0.8; transform: translate(var(--tw-x2), var(--tw-y2)) scale(1) rotate(-10deg); }
+            100% { transform: translate(var(--tw-x3), var(--tw-y3)) scale(0.5) rotate(0deg); opacity: 0; }
+        }
+
+        @keyframes loader-bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-30px); }
+        }
+        @keyframes shadow-pulse {
+            from { transform: scale(1); opacity: 0.2; }
+            to { transform: scale(1.5); opacity: 0.05; }
+        }
+
+        .loader-funny-text {
+            font-family: 'Delius', cursive;
+            font-weight: 700;
+            color: #111827;
+            font-size: 15px;
+            margin-bottom: 20px;
+            height: 24px;
+            display: block;
+            transition: all 0.3s;
+            filter: blur(0px);
+        }
+        .loader-funny-text.blur {
+            filter: blur(4px);
+            opacity: 0;
+            transform: translateY(-5px);
+        }
+
+        .chunky-loader-bar-wrap {
+            width: 160px;
+            height: 8px;
+            background: #f1f5f9;
+            border-radius: 20px;
+            margin: 0 auto;
+            overflow: hidden;
+            border: 2px solid white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+        .chunky-loader-fill {
+            height: 100%;
+            background: #19DC7E;
+            box-shadow: 0 0 15px rgba(25, 220, 126, 0.5);
+            animation: progress-shimmer 1.5s infinite linear;
+            width: 100%;
+            transform-origin: left;
+        }
+    </style>
+
+    <div id="premium-preloader">
+        <div class="loader-bg-sparkles" id="sparkle-wrap"></div>
+        
+        <div class="loader-content">
+            <!-- Floating icons for fun (No emojis for premium feel) -->
+            <span class="floating-emoji text-[#19DC7E]" style="--tw-x1:-60px; --tw-y1:-80px; --tw-x2:-80px; --tw-y2:-140px; --tw-x3:-100px; --tw-y3:-200px; left:0; top:0; animation-delay:0s;"><i class="fas fa-seedling"></i></span>
+            <span class="floating-emoji text-pink-400" style="--tw-x1:60px; --tw-y1:-70px; --tw-x2:90px; --tw-y2:-120px; --tw-x3:120px; --tw-y3:-180px; right:0; top:10px; animation-delay:0.5s;"><i class="fas fa-apple-whole"></i></span>
+            <span class="floating-emoji text-amber-500" style="--tw-x1:-50px; --tw-y1:60px; --tw-x2:-70px; --tw-y2:110px; --tw-x3:-90px; --tw-y3:160px; left:20px; bottom:20px; animation-delay:1s;"><i class="fas fa-cookie-bite"></i></span>
+            <span class="floating-emoji text-emerald-400" style="--tw-x1:50px; --tw-y1:50px; --tw-x2:70px; --tw-y2:100px; --tw-x3:90px; --tw-y3:150px; right:20px; bottom:0px; animation-delay:1.5s;"><i class="fas fa-leaf"></i></span>
+            
+            <div class="loader-logo-wrap">
+                <img src="<?php echo get_url('assets/images/logoicon.png'); ?>" alt="Loading..." class="loader-logo-main">
+                <div class="loader-logo-shadow"></div>
             </div>
+            
+            <span class="loader-funny-text" id="loader-msg">Getting the flavor ready...</span>
+            
+            <div class="chunky-loader-bar-wrap">
+                <div class="chunky-loader-fill"></div>
+            </div>
+        </div>
+    </div>
 
-            <a href="<?php echo get_url('about'); ?>" class="font-heading font-semibold text-black hover:text-[#19DC7E] transition whitespace-nowrap text-sm ">Story</a>
-            <a href="<?php echo get_url('track'); ?>" class="font-heading font-semibold text-black hover:text-[#19DC7E] transition whitespace-nowrap text-sm  hidden xl:block">Track Order</a>
-            <a href="<?php echo get_url('contact'); ?>" class="font-heading font-semibold text-black hover:text-[#19DC7E] transition whitespace-nowrap text-sm  hidden xl:block">Contact</a>
-        </nav>
+    <script>
+        const messages = [
+            "Waking up the fruits...",
+            "Measuring the crunch level...",
+            "Adding a pinch of Kashmir...",
+            "Testing for deliciousness...",
+            "Almost flavor-ready!"
+        ];
+        let msgIndex = 0;
+        const msgEl = document.getElementById('loader-msg');
+        
+        const cycleText = setInterval(() => {
+            if(msgEl) {
+                msgEl.classList.add('blur');
+                setTimeout(() => {
+                    msgIndex = (msgIndex + 1) % messages.length;
+                    msgEl.innerText = messages[msgIndex];
+                    msgEl.classList.remove('blur');
+                }, 300);
+            }
+        }, 1200);
 
-        <!-- Actions -->
-        <div class="flex items-center gap-2 lg:gap-4 shrink-0">
-            <button onclick="toggleSearch()" class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-black hover:border-[#19DC7E] hover:text-[#19DC7E] transition" aria-label="Open search">
-                <i class="fas fa-search text-sm "></i>
-            </button>
-            <a href="<?php echo get_url('wishlist'); ?>" class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-black hover:border-[#19DC7E] hover:text-red-500 transition" aria-label="View Favorites">
-                <i class="far fa-heart text-sm "></i>
+        // Create subtle sparkles
+        const sparkleWrap = document.getElementById('sparkle-wrap');
+        if(sparkleWrap) {
+            for(let i=0; i<30; i++) {
+                const sparkle = document.createElement('div');
+                sparkle.style.position = 'absolute';
+                sparkle.style.width = '2px';
+                sparkle.style.height = '2px';
+                sparkle.style.background = '#19DC7E';
+                sparkle.style.borderRadius = '50%';
+                sparkle.style.left = Math.random() * 100 + '%';
+                sparkle.style.top = Math.random() * 100 + '%';
+                sparkle.style.opacity = Math.random();
+                sparkle.style.animation = `pulse ${1 + Math.random() * 2}s infinite alternate`;
+                sparkleWrap.appendChild(sparkle);
+            }
+        }
+
+        function hidePreloader() {
+            const preloader = document.getElementById('premium-preloader');
+            if (preloader && !preloader.dataset.hidden) {
+                clearInterval(cycleText);
+                preloader.dataset.hidden = true;
+                preloader.classList.add('hide');
+                setTimeout(() => preloader.remove(), 700);
+            }
+        }
+        
+        window.addEventListener('load', hidePreloader);
+        setTimeout(hidePreloader, 4500); 
+    </script>
+
+    <!-- INFINITE MARQUEE -->
+    <div class="text-white overflow-hidden py-1.5 md:py-2.5 relative z-[40] border-b border-[#19DC7E]/30 font-cute" style="background-color: <?php echo $announcement_bg; ?>;">
+        
+
+        <div class="flex whitespace-nowrap animate-[marquee_20s_linear_infinite] hover:[animation-play-state:paused] items-center">
+            <?php for($i=0; $i<10; $i++): ?>
+                <?php foreach($announcement_parts as $msg): ?>
+                    <div class="flex items-center gap-3 mx-6">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#19DC7E] animate-pulse"></span>
+                        <span class="font-heading font-bold text-xs tracking-widest uppercase text-white">
+                            <?php echo trim($msg); ?>
+                        </span>
+                        <i class="fas fa-star text-[8px] text-[#19DC7E]/50 ml-3"></i>
+                    </div>
+                <?php endforeach; ?>
+            <?php endfor; ?>
+        </div>
+    </div>
+
+    <style>
+    @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+    </style>
+
+    <!-- DESKTOP HEADER -->
+    <header class="hidden md:block sticky top-0 z-[100] bg-white/80 backdrop-blur-xl border-b border-gray-100 transition-all shadow-sm">
+        <div class="container mx-auto px-4 lg:px-8 h-20 lg:h-20 flex items-center justify-between">
+            
+            <!-- Logo -->
+            <a href="<?php echo get_url(''); ?>" class="flex items-center gap-2 group shrink-0" aria-label="<?php echo $store_name; ?> - Home">
+                <img src="<?php echo get_url('assets/images/logo.svg'); ?>" alt="<?php echo $store_name; ?> Logo" width="100" height="100" class="w-20 lg:w-24">
             </a>
 
-            <!-- Account Dropdown -->
-            <div class="relative group">
-                <button class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-black hover:border-[#19DC7E] hover:text-[#19DC7E] transition" aria-label="Account menu">
-                    <i class="fas fa-user text-sm "></i>
-                </button>
-                <div class="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 p-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all transform z-50">
-                    <?php if ($is_logged_in): ?>
-                        <div class="px-4 py-2 border-b border-gray-100 mb-2">
-                             <div class="text-xs text-gray-400 font-bold uppercase">Hello</div>
-                             <div class="font-bold text-gray-900"><?php echo htmlspecialchars($_SESSION['user_name']); ?></div> 
+            <!-- Navigation with Mega Menu -->
+            <nav class="h-full flex items-center gap-4 lg:gap-7" aria-label="Desktop Navigation">
+                
+                <a href="<?php echo get_url('shop'); ?>" class="font-heading font-semibold text-black hover:text-[#004F42] transition whitespace-nowrap text-sm">Shop</a>
+                
+                <?php
+                $all_header_cats = [];
+                try {
+                    $all_header_cats = get_all_categories();
+                } catch (Throwable $e) {
+                    $all_header_cats = [];
+                }
+                ?>
+                <!-- MEGA MENU TRIGGER -->
+                <div class="mega-menu-trigger h-full flex items-center cursor-pointer group" id="desktop-categories-trigger">
+                    <a href="<?php echo get_url('shop'); ?>" class="font-heading font-semibold text-black group-hover:text-[#004F42] transition py-2 whitespace-nowrap text-sm inline-flex items-center gap-1.5" aria-haspopup="true" aria-expanded="false">
+                        <span>Categories</span>
+                        <i class="fas fa-chevron-down text-[10px] opacity-60 transition-transform duration-200 group-hover:rotate-180" aria-hidden="true"></i>
+                    </a>
+                    
+                    <!-- MEGA MENU CONTENT -->
+                    <div class="mega-menu">
+                        <div class="max-w-7xl mx-auto px-5 py-6 lg:px-8 lg:py-7">
+                            <?php 
+                            try {
+                                $header_cats = array_slice($all_header_cats, 0, 3);
+                                $extra_cats = array_slice($all_header_cats, 3);
+                                $highlight = fetch_one("SELECT id, name, slug, image, price FROM products WHERE is_active = 1 AND is_featured = 1 ORDER BY CASE WHEN stock > 0 THEN 0 ELSE 1 END ASC, RAND() LIMIT 1");
+                                if (!$highlight) {
+                                    $highlight = fetch_one("SELECT id, name, slug, image, price FROM products WHERE is_active = 1 ORDER BY CASE WHEN stock > 0 THEN 0 ELSE 1 END ASC, created_at DESC LIMIT 1");
+                                }
+                            ?>
+                            <div class="grid grid-cols-12 gap-5 lg:gap-7 items-stretch">
+                                <!-- Left: Categories Columns -->
+                                <div class="col-span-12 md:col-span-8 flex flex-col justify-between gap-4">
+                                    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Browse by Category</span>
+                                        <a href="<?php echo get_url('shop'); ?>" class="text-xs font-semibold text-[#004F42] hover:text-[#24B25D] transition-colors inline-flex items-center gap-1">
+                                            <span>All Packs (<?php echo count($all_header_cats); ?>)</span>
+                                            <i class="fas fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                                        </a>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4">
+                                        <?php foreach ($header_cats as $cat): 
+                                            $cat_prods = fetch_all("SELECT id, name, slug FROM products WHERE category_id = ? AND is_active = 1 ORDER BY CASE WHEN stock > 0 THEN 0 ELSE 1 END ASC, created_at DESC LIMIT 3", [$cat['id']]);
+                                        ?>
+                                        <div class="rounded-2xl p-3.5 bg-slate-50/75 hover:bg-emerald-50/45 border border-slate-100 hover:border-emerald-200/80 transition-colors flex flex-col justify-between">
+                                            <div>
+                                                <a href="<?php echo get_url('category/' . $cat['slug']); ?>" class="flex items-center justify-between gap-2 mb-2.5 group/cat">
+                                                    <h4 class="text-sm font-heading font-bold text-[#004F42] group-hover/cat:text-[#24B25D] transition-colors truncate"><?php echo htmlspecialchars($cat['name']); ?></h4>
+                                                    <?php if (isset($cat['product_count'])): ?>
+                                                    <span class="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200/80 px-1.5 py-0.5 rounded-md shrink-0 tabular-nums"><?php echo (int)$cat['product_count']; ?></span>
+                                                    <?php endif; ?>
+                                                </a>
+                                                <ul class="space-y-1.5 font-sans">
+                                                    <?php if (empty($cat_prods)): ?>
+                                                        <li class="text-xs text-slate-400 italic">Coming soon</li>
+                                                    <?php else: ?>
+                                                        <?php foreach ($cat_prods as $cp): ?>
+                                                        <li>
+                                                            <a href="<?php echo get_url('product/' . $cp['slug']); ?>" class="flex items-center gap-1.5 text-[13px] text-slate-600 hover:text-[#004F42] hover:translate-x-0.5 transition-all truncate py-0.5">
+                                                                <span class="w-1 h-1 rounded-full bg-emerald-400 shrink-0"></span>
+                                                                <span class="truncate"><?php echo htmlspecialchars($cp['name']); ?></span>
+                                                            </a>
+                                                        </li>
+                                                        <?php endforeach; ?>
+                                                    <?php endif; ?>
+                                                </ul>
+                                            </div>
+                                            <a href="<?php echo get_url('category/' . $cat['slug']); ?>" class="mt-3 pt-2 border-t border-slate-200/60 inline-flex items-center justify-between text-[11px] font-bold text-[#004F42] hover:text-[#24B25D] transition-colors">
+                                                <span>Explore collection</span>
+                                                <i class="fas fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                                            </a>
+                                        </div>
+                                        <?php endforeach; ?>
+                                    </div>
+
+                                    <?php if (!empty($extra_cats)): ?>
+                                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                                        <span class="text-[11px] font-semibold text-slate-400 mr-1">More:</span>
+                                        <?php foreach ($extra_cats as $ec): ?>
+                                            <a href="<?php echo get_url('category/' . $ec['slug']); ?>" class="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-[#004F42] text-slate-700 hover:text-white border border-slate-200/80 text-xs font-medium transition-colors">
+                                                <?php echo htmlspecialchars($ec['name']); ?>
+                                            </a>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <?php endif; ?>
+                                </div>
+
+                                <!-- Right: Featured Product Spotlight -->
+                                <?php if ($highlight): ?>
+                                <div class="col-span-12 md:col-span-4">
+                                    <a href="<?php echo get_url('product/' . $highlight['slug']); ?>" class="h-full rounded-2xl p-4 lg:p-5 bg-[#f4f7f5] hover:bg-emerald-50/70 border border-emerald-900/10 transition-colors flex flex-col justify-between gap-4 group/feat">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="px-2.5 py-1 rounded-full bg-[#004F42] text-white text-[10px] font-bold uppercase tracking-wider">Featured</span>
+                                            <?php if (!empty($highlight['price'])): ?>
+                                            <span class="text-sm font-bold text-[#004F42] tabular-nums">₹<?php echo number_format((float)$highlight['price'], 0); ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="flex items-center gap-3.5 lg:gap-4">
+                                            <div class="w-20 h-20 lg:w-24 lg:h-24 rounded-xl bg-white border border-slate-200/70 p-2 flex items-center justify-center shrink-0 overflow-hidden">
+                                                <img src="<?php echo get_url(ltrim($highlight['image'], './')); ?>" alt="<?php echo htmlspecialchars($highlight['name']); ?>" width="88" height="88" class="w-full h-full object-contain group-hover/feat:scale-105 transition-transform duration-300">
+                                            </div>
+                                            <div class="min-w-0 flex-1">
+                                                <h3 class="text-sm lg:text-base font-heading font-bold text-slate-900 line-clamp-2 leading-snug mb-1.5 group-hover/feat:text-[#004F42] transition-colors"><?php echo htmlspecialchars($highlight['name']); ?></h3>
+                                                <span class="text-xs font-medium text-slate-500">Fresh Kashmir harvest</span>
+                                            </div>
+                                        </div>
+                                        <div class="w-full py-2.5 px-4 rounded-xl bg-white group-hover/feat:bg-[#004F42] text-[#004F42] group-hover/feat:text-white border border-emerald-900/15 text-xs font-bold text-center transition-colors flex items-center justify-center gap-2">
+                                            <span>Shop Now</span>
+                                            <i class="fas fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                                        </div>
+                                    </a>
+                                </div>
+                                <?php endif; ?>
+                            </div>
+                            <?php } catch (Throwable $e) { ?>
+                                <div class="py-8 text-center text-gray-400 font-bold uppercase tracking-widest text-xs">
+                                    <i class="fa-solid fa-cart-shopping mb-3 text-2xl block text-[#19DC7E]/30"></i>
+                                    Ready to Browse? <br>
+                                    <a href="<?php echo get_url('shop'); ?>" class="text-[#19DC7E] underline hover:text-black">Enter Driyum Shop</a>
+                                </div>
+                            <?php } ?>
                         </div>
-                        <a href="<?php echo get_url('account'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm"><i class="fas fa-boxes mr-2" aria-hidden="true"></i>My Account</a>
-                        <a href="<?php echo get_url('settings'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm"><i class="fas fa-cog mr-2" aria-hidden="true"></i>Settings</a>
-                        <?php if($_SESSION['is_admin'] == 1) { ?>
-                        <a href="<?php echo get_url('admin/'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm"> <i class="fas fa-crown mr-2" aria-hidden="true"></i>Admin Panel</a>
-                        <?php } ?>  
-                        <a href="<?php echo get_url('logout'); ?>" class="block px-4 py-2 hover:bg-red-50 text-red-500 rounded-lg text-sm"><i class="fas fa-sign-out-alt mr-2" aria-hidden="true"></i>Logout</a>
+                    </div>
+                </div>
+
+                <a href="<?php echo get_url('about'); ?>" class="font-heading font-semibold text-black hover:text-[#19DC7E] transition whitespace-nowrap text-sm ">Story</a>
+                <a href="<?php echo get_url('track'); ?>" class="font-heading font-semibold text-black hover:text-[#19DC7E] transition whitespace-nowrap text-sm  hidden xl:block">Track Order</a>
+                <a href="<?php echo get_url('contact'); ?>" class="font-heading font-semibold text-black hover:text-[#19DC7E] transition whitespace-nowrap text-sm  hidden xl:block">Contact</a>
+            </nav>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-2 lg:gap-4 shrink-0">
+                <button onclick="toggleSearch()" class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-black hover:border-[#19DC7E] hover:text-[#19DC7E] transition" aria-label="Open search">
+                    <i class="fas fa-search text-sm "></i>
+                </button>
+                <a href="<?php echo get_url('wishlist'); ?>" class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-black hover:border-[#19DC7E] hover:text-red-500 transition" aria-label="View Favorites">
+                    <i class="far fa-heart text-sm "></i>
+                </a>
+
+                <!-- Account Dropdown -->
+                <div class="relative group">
+                    <button class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-black hover:border-[#19DC7E] hover:text-[#19DC7E] transition" aria-label="Account menu">
+                        <i class="fas fa-user text-sm "></i>
+                    </button>
+                    <div class="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 p-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all transform z-50">
+                        <?php if ($is_logged_in): ?>
+                            <div class="px-4 py-2 border-b border-gray-100 mb-2">
+                                <div class="text-xs text-gray-400 font-bold uppercase">Hello</div>
+                                <div class="font-bold text-gray-900"><?php echo htmlspecialchars($_SESSION['user_name']); ?></div> 
+                            </div>
+                            <a href="<?php echo get_url('account'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm"><i class="fas fa-boxes mr-2" aria-hidden="true"></i>My Account</a>
+                            <a href="<?php echo get_url('settings'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm"><i class="fas fa-cog mr-2" aria-hidden="true"></i>Settings</a>
+                            <?php if($_SESSION['is_admin'] == 1) { ?>
+                            <a href="<?php echo get_url('admin/'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm"> <i class="fas fa-crown mr-2" aria-hidden="true"></i>Admin Panel</a>
+                            <?php } ?>  
+                            <a href="<?php echo get_url('logout'); ?>" class="block px-4 py-2 hover:bg-red-50 text-red-500 rounded-lg text-sm"><i class="fas fa-sign-out-alt mr-2" aria-hidden="true"></i>Logout</a>
+                        <?php else: ?>
+                            <a href="<?php echo get_url('login'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm text-gray-700 font-bold">Login</a>
+                            <a href="<?php echo get_url('register'); ?>" class="block px-4 py-2 hover:bg-[#19DC7E]/10 rounded-lg text-sm text-[#19DC7E] font-bold">Create Account</a>
+                            <div class="border-t border-gray-100 my-2"></div>
+                            <a href="<?php echo get_url('track'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm text-gray-500">Track Order</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- Cart Trigger -->
+                <button onclick="openCartSidebar()" class="relative w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-black hover:border-[#19DC7E] hover:text-[#19DC7E] transition" aria-label="Open shopping bag">
+                    <i class="fa-solid fa-cart-shopping text-sm"></i>
+                    <span id="cart-count" class="absolute -top-1 -right-1 bg-[#19DC7E] text-[#002A23] text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center shadow-sm">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MOBILE TOP BAR -->
+    <header class="md:hidden sticky top-0 z-[100] bg-white/90 backdrop-blur-xl border-b border-slate-200/70 h-16 flex items-center justify-between px-4 shadow-2xs">
+        <div class="flex items-center gap-1.5">
+            <button id="mobile-top-menu-btn" type="button" onclick="toggleMobileMenuDrawer()" class="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-center text-slate-800 hover:bg-slate-100 active:scale-95 transition" aria-label="Open menu" aria-expanded="false">
+                <i class="fas fa-bars text-base" aria-hidden="true"></i>
+            </button>
+            <button id="mobile-search-trigger" type="button" onclick="toggleSearch()" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-700 hover:bg-slate-50 hover:text-black active:scale-95 transition" aria-label="Search">
+                <i class="fas fa-search text-sm" aria-hidden="true"></i>
+            </button>
+        </div>
+        <a href="<?php echo get_url(''); ?>" class="flex items-center" aria-label="<?php echo htmlspecialchars($store_name); ?> - Home">
+            <img src="<?php echo get_url('assets/images/logo.svg'); ?>" alt="<?php echo htmlspecialchars($store_name); ?>" class="w-20 sm:w-24">
+        </a>
+        <div class="flex items-center gap-1.5">
+            <a href="<?php echo get_url('wishlist'); ?>" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-700 hover:bg-slate-50 hover:text-rose-500 active:scale-95 transition" aria-label="Wishlist">
+                <i class="far fa-heart text-sm" aria-hidden="true"></i>
+            </a>
+            <button type="button" onclick="openCartSidebar()" class="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-center text-slate-800 relative hover:bg-slate-100 active:scale-95 transition" aria-label="Open Shopping Bag">
+                <i class="fa-solid fa-cart-shopping text-sm" aria-hidden="true"></i>
+                <span id="mobile-cart-count" class="absolute -top-1 -right-1 bg-[#19DC7E] text-[#002A23] text-[9px] font-black rounded-full min-w-[17px] h-[17px] px-1 flex items-center justify-center shadow-sm">0</span>
+            </button>
+        </div>
+    </header>
+
+    <?php
+    $curr_pub_page = basename($_SERVER['PHP_SELF']);
+    $mob_nav_links = [
+        ['href' => get_url(''), 'label' => 'Home', 'icon' => 'fas fa-home', 'active' => in_array($curr_pub_page, ['index.php', ''])],
+        ['href' => get_url('shop'), 'label' => 'Shop Packs', 'icon' => 'fa-solid fa-bag-shopping', 'active' => $curr_pub_page === 'shop.php'],
+        ['href' => get_url('track'), 'label' => 'Track Order', 'icon' => 'fas fa-truck-fast', 'active' => $curr_pub_page === 'track.php'],
+        ['href' => get_url('about'), 'label' => 'Our Story', 'icon' => 'fas fa-leaf', 'active' => $curr_pub_page === 'about.php'],
+        ['href' => get_url('wishlist'), 'label' => 'Wishlist', 'icon' => 'fas fa-heart', 'active' => $curr_pub_page === 'wishlist.php'],
+        ['href' => get_url('contact'), 'label' => 'Support', 'icon' => 'fas fa-headset', 'active' => $curr_pub_page === 'contact.php'],
+    ];
+    ?>
+
+    <!-- MOBILE MENU DRAWER -->
+    <div id="mobile-menu-overlay" onclick="toggleMobileMenuDrawer()" class="fixed inset-0 bg-slate-900/55 z-[3000] hidden opacity-0 transition-opacity duration-300 backdrop-blur-xs"></div>
+    <aside id="mobile-menu-drawer" aria-label="Mobile Navigation" class="fixed top-0 left-0 h-full w-[86vw] max-w-[340px] bg-white z-[3001] transform -translate-x-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] flex flex-col shadow-2xl border-r border-slate-100">
+        
+        <!-- Drawer Header -->
+        <div class="px-5 py-4 flex justify-between items-center border-b border-slate-100 shrink-0">
+            <a href="<?php echo get_url(''); ?>" class="flex items-center">
+                <img src="<?php echo get_url('assets/images/logo.svg'); ?>" alt="<?php echo htmlspecialchars($store_name); ?>" class="w-20">
+            </a>
+            <button type="button" onclick="toggleMobileMenuDrawer()" class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition active:scale-95" aria-label="Close Mobile Menu">
+                <i class="fas fa-times text-sm" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <!-- Inline Quick Search Trigger -->
+        <div class="px-5 pt-4 pb-2 shrink-0">
+            <button type="button" onclick="toggleMobileMenuDrawer(); setTimeout(toggleSearch, 180);" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-left text-slate-400 hover:border-[#004F42]/40 transition">
+                <i class="fas fa-search text-xs text-slate-400" aria-hidden="true"></i>
+                <span class="text-xs font-medium text-slate-500">Search snacks, walnuts, gift packs...</span>
+            </button>
+        </div>
+
+        <!-- Drawer Content -->
+        <div class="flex-1 overflow-y-auto px-5 py-3 space-y-6 no-scrollbar" style="padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));">
+            
+            <!-- Navigation Section -->
+            <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 block px-1">Explore</span>
+                <ul class="space-y-1">
+                    <?php foreach ($mob_nav_links as $nav): ?>
+                    <li>
+                        <a href="<?php echo $nav['href']; ?>" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl transition-colors <?php echo $nav['active'] ? 'bg-[#f0fdf4] text-[#004F42]' : 'text-slate-700 hover:bg-slate-50'; ?>">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0 <?php echo $nav['active'] ? 'bg-[#004F42] text-white' : 'bg-slate-100 text-slate-500'; ?>">
+                                    <i class="<?php echo $nav['icon']; ?>" aria-hidden="true"></i>
+                                </div>
+                                <span class="text-sm font-heading font-semibold truncate"><?php echo $nav['label']; ?></span>
+                            </div>
+                            <i class="fas fa-chevron-right text-[10px] <?php echo $nav['active'] ? 'text-[#004F42]' : 'text-slate-300'; ?>" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+
+            <!-- Categories Section -->
+            <?php if (!empty($all_header_cats)): ?>
+            <div>
+                <div class="flex items-center justify-between mb-2.5 px-1">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Categories</span>
+                    <a href="<?php echo get_url('shop'); ?>" class="text-xs font-semibold text-[#004F42] hover:underline">View all</a>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <?php foreach ($all_header_cats as $cat): ?>
+                        <a href="<?php echo get_url('category/' . $cat['slug']); ?>" class="px-3 py-2.5 bg-slate-50 hover:bg-emerald-50/70 border border-slate-200/70 hover:border-emerald-300 rounded-xl flex items-center justify-between gap-1.5 transition-colors">
+                            <span class="text-xs font-semibold text-slate-800 truncate"><?php echo htmlspecialchars($cat['name']); ?></span>
+                            <?php if (isset($cat['product_count'])): ?>
+                                <span class="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0"><?php echo (int)$cat['product_count']; ?></span>
+                            <?php endif; ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Account Card -->
+            <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 block px-1">Account</span>
+                <div class="bg-[#004F42] rounded-2xl p-4 text-white border border-emerald-900/20">
+                    <?php if ($is_logged_in): ?>
+                        <div class="flex items-center gap-3 mb-3.5 pb-3 border-b border-white/15">
+                            <div class="w-9 h-9 rounded-full bg-[#19DC7E] flex items-center justify-center text-[#002A23] font-bold uppercase text-sm shrink-0">
+                                <?php echo strtoupper(substr($_SESSION['user_name'], 0, 1)); ?>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[11px] text-emerald-200/80">Signed in as</div>
+                                <div class="text-sm font-heading font-bold leading-tight truncate"><?php echo htmlspecialchars(explode(' ', $_SESSION['user_name'])[0]); ?></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <a href="<?php echo get_url('account'); ?>" class="flex items-center justify-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-xs font-semibold transition-colors">
+                                <i class="fas fa-user-circle text-emerald-300" aria-hidden="true"></i>
+                                <span>Account</span>
+                            </a>
+                            <a href="<?php echo get_url('settings'); ?>" class="flex items-center justify-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-xs font-semibold transition-colors">
+                                <i class="fas fa-cog text-emerald-300" aria-hidden="true"></i>
+                                <span>Settings</span>
+                            </a>
+                            <?php if (!empty($_SESSION['is_admin']) && $_SESSION['is_admin'] == 1): ?>
+                                <a href="<?php echo get_url('admin/'); ?>" class="col-span-2 flex items-center justify-center gap-2 px-3 py-2 bg-[#19DC7E] text-[#002A23] rounded-xl text-xs font-bold transition-colors">
+                                    <i class="fas fa-crown" aria-hidden="true"></i>
+                                    <span>Admin Panel</span>
+                                </a>
+                            <?php endif; ?>
+                            <a href="<?php echo get_url('logout'); ?>" class="col-span-2 flex items-center justify-center gap-2 px-3 py-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 rounded-xl text-xs font-semibold transition-colors">
+                                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+                                <span>Logout</span>
+                            </a>
+                        </div>
                     <?php else: ?>
-                        <a href="<?php echo get_url('login'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm text-gray-700 font-bold">Login</a>
-                        <a href="<?php echo get_url('register'); ?>" class="block px-4 py-2 hover:bg-[#19DC7E]/10 rounded-lg text-sm text-[#19DC7E] font-bold">Create Account</a>
-                        <div class="border-t border-gray-100 my-2"></div>
-                        <a href="<?php echo get_url('track'); ?>" class="block px-4 py-2 hover:bg-gray-50 rounded-lg text-sm text-gray-500">Track Order</a>
+                        <div>
+                            <div class="text-sm font-heading font-bold mb-1">Welcome to Driyum</div>
+                            <p class="text-xs text-emerald-100/80 mb-3.5">Sign in to track orders, save favorites, and earn rewards.</p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <a href="<?php echo get_url('login'); ?>" class="bg-white text-[#004F42] text-center py-2.5 rounded-xl font-bold text-xs hover:bg-emerald-50 transition-colors">Login</a>
+                                <a href="<?php echo get_url('register'); ?>" class="bg-[#19DC7E] text-[#002A23] text-center py-2.5 rounded-xl font-bold text-xs hover:brightness-105 transition">Create Account</a>
+                            </div>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>
 
-            <!-- Cart Trigger -->
-            <button onclick="openCartSidebar()" class="relative w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border-2 border-gray-100 flex items-center justify-center text-black hover:border-[#19DC7E] hover:text-[#19DC7E] transition" aria-label="Open shopping bag">
-                <i class="fa-solid fa-cart-shopping text-sm"></i>
-                <span id="cart-count" class="absolute -top-1 -right-1 bg-[#19DC7E] text-[#002A23] text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center shadow-sm">0</span>
-            </button>
-        </div>
-    </div>
-</header>
+            <!-- Support Info & Socials -->
+            <div class="pt-2 border-t border-slate-100 space-y-3">
+                <div class="flex flex-col gap-2">
+                    <a href="tel:<?php echo htmlspecialchars(preg_replace('/\s+/', '', $support_phone)); ?>" class="flex items-center gap-2.5 text-slate-600 hover:text-[#004F42] text-xs font-medium py-1">
+                        <i class="fas fa-phone-alt text-slate-400 w-4 text-center" aria-hidden="true"></i>
+                        <span><?php echo htmlspecialchars($support_phone); ?></span>
+                    </a>
+                    <a href="mailto:<?php echo htmlspecialchars($support_email); ?>" class="flex items-center gap-2.5 text-slate-600 hover:text-[#004F42] text-xs font-medium py-1">
+                        <i class="fas fa-envelope text-slate-400 w-4 text-center" aria-hidden="true"></i>
+                        <span><?php echo htmlspecialchars($support_email); ?></span>
+                    </a>
+                </div>
 
-<!-- MOBILE TOP BAR -->
-<header class="md:hidden sticky top-0 z-[100] bg-white/80 backdrop-blur-xl border-b border-gray-100 h-16 flex items-center justify-between px-6 shadow-sm">
-    <div class="flex items-center gap-2">
-        <button id="mobile-search-trigger" onclick="toggleSearch()" class="w-10 h-10 flex items-center justify-center text-gray-700 hover:text-black transition-colors" aria-label="Search"><i class="fas fa-search"></i></button>
-    </div>
-    <a href="<?php echo get_url(''); ?>" class="flex items-center"><img src="<?php echo get_url('assets/images/logo.svg'); ?>" alt="<?php echo $store_name; ?> - Home" class="w-24"></a>
-    <button onclick="openCartSidebar()" class="w-10 h-10 flex items-center justify-center text-gray-700 relative hover:text-black transition-colors" aria-label="Open Shopping Bag">
-        <i class="fa-solid fa-cart-shopping"></i>
-        <span id="mobile-cart-count" class="absolute top-1 right-1 bg-[#19DC7E] text-[#002A23] text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center shadow-sm">0</span>
-    </button>
-</header>
-
-<!-- MOBILE MENU DRAWER -->
-<div id="mobile-menu-overlay" onclick="toggleMobileMenuDrawer()" class="fixed inset-0 bg-black/60 z-[3000] hidden transition-opacity duration-300 backdrop-blur-sm"></div>
-<div id="mobile-menu-drawer" class="fixed top-0 left-0 h-full w-[310px] bg-white z-[3001] transform -translate-x-full transition-transform duration-500 flex flex-col shadow-2xl">
-    
-    <!-- Drawer Header -->
-    <div class="px-6 pt-10 pb-6 flex justify-between items-center border-b border-gray-50">
-        <a href="<?php echo get_url(''); ?>">
-            <img src="<?php echo get_url('assets/images/logo.svg'); ?>" class="w-20">
-        </a>
-        <button onclick="toggleMobileMenuDrawer()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-gray-50 text-gray-400 hover:text-black shadow-sm transition-all active:scale-90" aria-label="Close Mobile Menu">
-            <i class="fas fa-times text-lg"></i>
-        </button>
-    </div>
-
-    <!-- Drawer Content -->
-    <div class="flex-1 overflow-y-auto px-6 py-8 no-scrollbar">
-        
-        <!-- Navigation Section -->
-        <div class="mb-10">
-            <span class="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-6 block ml-2">Shop & Explore</span>
-            <ul class="space-y-2">
-              
-                <li>
-                    <a href="<?php echo get_url('shop'); ?>" class="flex items-center gap-4 px-4 py-3 rounded-2xl hover:bg-gray-50 text-gray-600 hover:text-black transition-all group">
-                        <div class="w-10 h-10 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center text-sm group-hover:bg-[#19DC7E] group-hover:text-black transition-colors">
-                            <i class="fa-solid fa-cart-shopping"></i>
-                        </div>
-                        <span class="text-xl font-heading font-bold">Shop Packs</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="<?php echo get_url('track'); ?>" class="flex items-center gap-4 px-4 py-3 rounded-2xl hover:bg-gray-50 text-gray-600 hover:text-black transition-all group">
-                        <div class="w-10 h-10 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center text-sm group-hover:bg-[#19DC7E] group-hover:text-black transition-colors">
-                            <i class="fas fa-truck-fast"></i>
-                        </div>
-                        <span class="text-xl font-heading font-bold">Track Order</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="<?php echo get_url('about'); ?>" class="flex items-center gap-4 px-4 py-3 rounded-2xl hover:bg-gray-50 text-gray-600 hover:text-black transition-all group">
-                        <div class="w-10 h-10 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center text-sm group-hover:bg-[#19DC7E] group-hover:text-black transition-colors">
-                            <i class="fas fa-leaf"></i>
-                        </div>
-                        <span class="text-xl font-heading font-bold">Our Story</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="<?php echo get_url('wishlist'); ?>" class="flex items-center gap-4 px-4 py-3 rounded-2xl hover:bg-gray-50 text-gray-600 hover:text-black transition-all group">
-                        <div class="w-10 h-10 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center text-sm group-hover:bg-[#19DC7E] group-hover:text-black transition-colors">
-                            <i class="fas fa-heart"></i>
-                        </div>
-                        <span class="text-xl font-heading font-bold">Wishlist</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="<?php echo get_url('contact'); ?>" class="flex items-center gap-4 px-4 py-3 rounded-2xl hover:bg-gray-50 text-gray-600 hover:text-black transition-all group">
-                        <div class="w-10 h-10 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center text-sm group-hover:bg-[#19DC7E] group-hover:text-black transition-colors">
-                            <i class="fas fa-headset"></i>
-                        </div>
-                        <span class="text-xl font-heading font-bold">Support</span>
-                    </a>
-                </li>
-            </ul>
-        </div>
-
-        <!-- Categories Section -->
-        <div class="mb-10">
-            <span class="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-6 block ml-2">Categories</span>
-            <div class="flex flex-wrap gap-2">
-                <?php foreach(get_all_categories() as $cat): ?>
-                    <a href="<?php echo get_url('category/' . $cat['slug']); ?>" class="px-4 py-2 bg-gray-50 rounded-xl text-xs font-bold text-gray-600 hover:bg-[#19DC7E] hover:text-black transition-all"><?php echo htmlspecialchars($cat['name']); ?></a>
-                <?php endforeach; ?>
+                <div class="flex gap-2.5">
+                    <?php if($url = get_setting('instagram_url')): ?>
+                    <a href="<?php echo htmlspecialchars($url); ?>" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-[#E1306C] hover:text-white transition-colors" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+                    <?php endif; ?>
+                    <?php if($url = get_setting('facebook_url')): ?>
+                    <a href="<?php echo htmlspecialchars($url); ?>" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-[#1877F2] hover:text-white transition-colors" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a>
+                    <?php endif; ?>
+                    <?php if($url = get_setting('twitter_url')): ?>
+                    <a href="<?php echo htmlspecialchars($url); ?>" target="_blank" rel="noopener noreferrer" class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-[#1DA1F2] hover:text-white transition-colors" aria-label="Twitter"><i class="fab fa-twitter"></i></a>
+                    <?php endif; ?>
+                </div>
             </div>
+
         </div>
-
-        <!-- Account Section -->
-        <div class="mb-10">
-            <span class="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-6 block ml-2">Personalize</span>
-            <div class="bg-gray-900 rounded-[30px] p-6 text-white relative overflow-hidden">
-                <!-- Background Blob -->
-                <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-[#19DC7E] rounded-full blur-3xl opacity-20"></div>
-
-                <?php if ($is_logged_in): ?>
-                    <div class="relative z-10">
-                        <div class="flex items-center gap-3 mb-4">
-                            <div class="w-10 h-10 rounded-full bg-[#19DC7E] flex items-center justify-center text-black font-black uppercase text-sm">
-                                <?php echo substr($_SESSION['user_name'], 0, 1); ?>
-                            </div>
-                            <h4 class="text-lg font-heading font-black leading-none">Hi, <?php echo explode(' ', htmlspecialchars($_SESSION['user_name']))[0]; ?>!</h4>
-                        </div>
-                        <div class="grid grid-cols-1 gap-2">
-                            <?php if($_SESSION['is_admin'] == 1): ?>
-                                <a href="<?php echo get_url('admin/'); ?>" class="flex items-center gap-3 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-xs font-bold transition-colors">
-                                    <i class="fas fa-crown text-[#19DC7E]"></i> Admin Panel
-                                </a>
-                            <?php endif; ?>
-                            <a href="<?php echo get_url('account'); ?>" class="flex items-center gap-3 px-4 py-2 hover:bg-white/10 rounded-xl text-xs font-bold transition-colors">
-                                <i class="fas fa-user-circle opacity-50"></i> Account
-                            </a>
-                            <a href="<?php echo get_url('logout'); ?>" class="flex items-center gap-3 px-4 py-2 text-red-400 hover:bg-red-500/10 rounded-xl text-xs font-bold transition-colors">
-                                <i class="fas fa-sign-out-alt"></i> Logout
-                            </a>
-                        </div>
-                    </div>
-                <?php else: ?>
-                    <div class="relative z-10">
-                        <h4 class="text-xl font-heading font-black mb-2">Join the Club</h4>
-                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-6">Earn points on every bite.</p>
-                        <div class="flex gap-2">
-                            <a href="<?php echo get_url('login'); ?>" class="flex-1 bg-white text-black text-center py-3 rounded-xl font-black text-xs hover:scale-105 transition-transform">Login</a>
-                            <a href="<?php echo get_url('register'); ?>" class="flex-1 bg-[#19DC7E] text-black text-center py-3 rounded-xl font-black text-xs hover:scale-105 transition-transform shadow-[0_10px_20px_rgba(25,220,126,0.2)]">Join</a>
-                        </div>
-                    </div>
-                <?php endif; ?>
-            </div>
-        </div>
-
-        <!-- Support Info & Socials -->
-        <div class="px-2">
-             <div class="flex flex-col gap-4 mb-8">
-                 <div class="flex items-center gap-3 text-gray-400">
-                     <i class="fas fa-phone-alt text-xs"></i>
-                     <span class="text-xs font-bold"><?php echo htmlspecialchars($support_phone); ?></span>
-                 </div>
-                 <div class="flex items-center gap-3 text-gray-400">
-                     <i class="fas fa-envelope text-xs"></i>
-                     <span class="text-xs font-bold"><?php echo htmlspecialchars($support_email); ?></span>
-                 </div>
-             </div>
-
-             <div class="flex gap-3">
-                 <?php if($url = get_setting('instagram_url')): ?>
-                 <a href="<?php echo htmlspecialchars($url); ?>" target="_blank" class="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-[#E1306C] hover:text-white transition-all"><i class="fab fa-instagram"></i></a>
-                 <?php endif; ?>
-                 <?php if($url = get_setting('facebook_url')): ?>
-                 <a href="<?php echo htmlspecialchars($url); ?>" target="_blank" class="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-[#1877F2] hover:text-white transition-all"><i class="fab fa-facebook-f"></i></a>
-                 <?php endif; ?>
-                 <?php if($url = get_setting('twitter_url')): ?>
-                 <a href="<?php echo htmlspecialchars($url); ?>" target="_blank" class="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-[#1DA1F2] hover:text-white transition-all"><i class="fab fa-twitter"></i></a>
-                 <?php endif; ?>
-             </div>
-        </div>
-
-    </div>
-</div>
+    </aside>
 
 <!-- SEARCH MODAL -->
 <!-- SEARCH MODAL (PREMIUM) -->

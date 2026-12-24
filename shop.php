@@ -166,18 +166,24 @@ if (isset($_SESSION['user_id'])) {
             </div>
         </aside>
 
-        <!-- MOBILE FILTER DROPDOWN -->
-        <div class="lg:hidden w-full">
-            <select onchange="window.location.href=this.value" class="input-chunky mb-6">
+        <!-- MOBILE & TABLET FILTER DROPDOWNS -->
+        <div class="lg:hidden w-full grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+            <select onchange="window.location.href=this.value" class="input-chunky text-sm" aria-label="Filter by category">
                 <option value="<?php echo get_url('shop'); ?>">All Categories</option>
                 <?php foreach ($categories as $c): ?>
-                    <option value="<?php echo category_url($c['slug']); ?>" <?php echo $cat_slug === $c['slug'] ? 'selected' : ''; ?>><?php echo $c['name']; ?></option>
+                    <option value="<?php echo category_url($c['slug']); ?>" <?php echo $cat_slug === $c['slug'] ? 'selected' : ''; ?>><?php echo htmlspecialchars($c['name']); ?></option>
                 <?php endforeach; ?>
+            </select>
+            <select onchange="window.location.href=this.value" class="input-chunky text-sm" aria-label="Sort products">
+                <option value="?<?php echo http_build_query(array_merge($_GET, ['sort' => 'default'])); ?>" <?php echo $sort == 'default' ? 'selected' : ''; ?>>Sort: Featured / Default</option>
+                <option value="?<?php echo http_build_query(array_merge($_GET, ['sort' => 'newest'])); ?>" <?php echo $sort == 'newest' ? 'selected' : ''; ?>>Sort: Newest Arrival</option>
+                <option value="?<?php echo http_build_query(array_merge($_GET, ['sort' => 'price_asc'])); ?>" <?php echo $sort == 'price_asc' ? 'selected' : ''; ?>>Price: Low to High</option>
+                <option value="?<?php echo http_build_query(array_merge($_GET, ['sort' => 'price_desc'])); ?>" <?php echo $sort == 'price_desc' ? 'selected' : ''; ?>>Price: High to Low</option>
             </select>
         </div>
 
-        <!-- PRODUCT GRID -->
-        <div class="flex-1 scroll-reveal">
+        <!-- PRODUCT GRID COLUMN -->
+        <div class="flex-1 min-w-0 flex flex-col scroll-reveal">
             <?php if (count($products) > 0): ?>
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                     <?php 
@@ -281,27 +287,27 @@ if (isset($_SESSION['user_id'])) {
                             </a>
                         </div>
                     <?php endforeach; ?>
-                </div></div>
+                </div>
 
                 <!-- PAGINATION -->
                 <?php if ($total_pages > 1): ?>
-                    <div class="mt-16 flex justify-center items-center gap-3">
+                    <div class="w-full mt-12 md:mt-16 flex flex-wrap justify-center items-center gap-2.5 sm:gap-3">
                         <?php if ($page > 1): ?>
-                            <a href="?<?php echo http_build_query(array_merge($_GET, ['p' => $page - 1])); ?>" class="w-12 h-12 rounded-2xl bg-white border-2 border-gray-100 flex items-center justify-center text-gray-900 hover:border-[#24B25D] hover:text-[#24B25D] transition-all">
+                            <a href="?<?php echo http_build_query(array_merge($_GET, ['p' => $page - 1])); ?>" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white border-2 border-gray-100 flex items-center justify-center text-gray-900 hover:border-[#24B25D] hover:text-[#24B25D] transition-all" aria-label="Previous page">
                                 <i class="fas fa-chevron-left"></i>
                             </a>
                         <?php endif; ?>
 
                         <?php for ($i = 1; $i <= $total_pages; $i++): ?>
                             <a href="?<?php echo http_build_query(array_merge($_GET, ['p' => $i])); ?>" 
-                               class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold font-heading transition-all
-                               <?php echo $page == $i ? 'bg-[#24B25D] text-black shadow-lg shadow-green-200 scale-110' : 'bg-white border-2 border-gray-100 text-gray-500 hover:border-[#24B25D] hover:text-[#24B25D]'; ?>">
+                               class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center font-bold font-heading transition-all
+                               <?php echo $page == $i ? 'bg-[#24B25D] text-black shadow-lg shadow-green-200 scale-105' : 'bg-white border-2 border-gray-100 text-gray-500 hover:border-[#24B25D] hover:text-[#24B25D]'; ?>">
                                 <?php echo $i; ?>
                             </a>
                         <?php endfor; ?>
 
                         <?php if ($page < $total_pages): ?>
-                            <a href="?<?php echo http_build_query(array_merge($_GET, ['p' => $page + 1])); ?>" class="w-12 h-12 rounded-2xl bg-white border-2 border-gray-100 flex items-center justify-center text-gray-900 hover:border-[#24B25D] hover:text-[#24B25D] transition-all">
+                            <a href="?<?php echo http_build_query(array_merge($_GET, ['p' => $page + 1])); ?>" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white border-2 border-gray-100 flex items-center justify-center text-gray-900 hover:border-[#24B25D] hover:text-[#24B25D] transition-all" aria-label="Next page">
                                 <i class="fas fa-chevron-right"></i>
                             </a>
                         <?php endif; ?>

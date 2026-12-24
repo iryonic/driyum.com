@@ -176,9 +176,12 @@ h6 {
 }
 
 /* --- MEGA DROPDOWN --- */
-.mega-menu-trigger:hover .mega-menu {
+.mega-menu-trigger:hover .mega-menu,
+.mega-menu-trigger:focus-within .mega-menu,
+.mega-menu-trigger.is-open .mega-menu {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
   transform: translateY(0);
 }
 
@@ -187,16 +190,29 @@ h6 {
   top: 100%;
   left: 0;
   width: 100%;
-  background: white;
-  border-radius: 0 0 var(--radius-l) var(--radius-l);
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.1);
+  background: #ffffff;
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.14);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(10px);
-  transition: 0.3s ease;
-  z-index: 50;
-  padding: 2rem;
-  border-top: 1px solid #f3f4f6;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.22s;
+  z-index: 60;
+  padding: 0;
+  border-top: 1px solid rgba(0, 79, 66, 0.08);
+}
+
+.mega-menu::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 0;
+  right: 0;
+  height: 12px;
 }
 
 /* --- MOBILE BOTTOM NAV --- */

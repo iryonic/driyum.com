@@ -1,5 +1,6 @@
 <?php
 require_once 'includes/header.php';
+require_once '../includes/legal_content.php';
 
 $success = "";
 $error = "";
@@ -12,7 +13,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_pages'])) {
         'about_tradition_title', 'about_tradition_text', 'about_twist_title', 
         'about_twist_text', 'about_tip_title', 'about_tip_text',
         'about_mission', 'about_vision',
-        'legal_privacy_policy', 'legal_terms_conditions', 'legal_returns_refunds', 'legal_disclaimer'
+        'contact_hero_eyebrow', 'contact_hero_title', 'contact_hero_desc', 'contact_support_hours', 'contact_response_time',
+        'legal_privacy_title', 'legal_privacy_subtitle', 'legal_privacy_effective_date', 'legal_privacy_policy',
+        'legal_terms_title', 'legal_terms_subtitle', 'legal_terms_effective_date', 'legal_terms_conditions', 'legal_disclaimer',
+        'legal_refund_title', 'legal_refund_subtitle', 'legal_refund_effective_date', 'legal_returns_refunds', 'legal_cancellation_policy', 'legal_refund_process'
     ];
 
     foreach ($keys as $key) {
@@ -71,18 +75,38 @@ $p = [
     'about_mission' => get_setting('about_mission', 'Our mission is to make healthy snacking affordable, accessible, and convenient for everyone.'),
     'about_vision' => get_setting('about_vision', 'To build Driyum into one of India’s leading healthy snacking brands, starting from Kashmir and reaching across the country.'),
     
-    'legal_privacy_policy' => get_setting('legal_privacy_policy', "At Driyum, we value your privacy and are committed to protecting your personal information. When you visit our website or place an order, we may collect basic details such as your name, phone number, email address, delivery address, and payment-related information.\n\nThis information is collected solely for the purpose of processing orders, providing customer support, and improving our services. We do not sell, rent, or share your personal data with third parties, except where required to complete your order (such as payment gateways and delivery partners) or when required by law."),
-    'legal_terms_conditions' => get_setting('legal_terms_conditions', "By accessing and using the Driyum website, you agree to comply with these terms and conditions.\n\nAll products sold by Driyum are food products. Dehydrated fruits are intended for direct consumption, while dehydrated vegetables are intended for cooking purposes only. Product images shown on the website are for representation purposes only. Actual product colour, size, and texture may vary due to natural variations in fruits and vegetables."),
-    'legal_returns_refunds' => get_setting('legal_returns_refunds', "Due to the nature of food products, returns are not accepted once an order has been delivered. Refunds may be considered only in special cases, including damaged packaging or unsealed pouches. To request a refund, customers are required to share a clear unboxing video of the package."),
-    'legal_disclaimer' => get_setting('legal_disclaimer', "Driyum products are made using natural fruits and vegetables. As these are agricultural products, variations in colour, taste, texture, and appearance may occur. Nutritional values are approximate. Consult a professional before consumption if you have medical conditions."),
+    'contact_hero_eyebrow' => driyum_get_cms_text('contact_hero_eyebrow'),
+    'contact_hero_title' => driyum_get_cms_text('contact_hero_title'),
+    'contact_hero_desc' => driyum_get_cms_text('contact_hero_desc'),
+    'contact_support_hours' => driyum_get_cms_text('contact_support_hours'),
+    'contact_response_time' => driyum_get_cms_text('contact_response_time'),
+
+    'legal_privacy_title' => driyum_get_cms_text('legal_privacy_title'),
+    'legal_privacy_subtitle' => driyum_get_cms_text('legal_privacy_subtitle'),
+    'legal_privacy_effective_date' => driyum_get_cms_text('legal_privacy_effective_date'),
+    'legal_privacy_policy' => driyum_get_cms_text('legal_privacy_policy'),
+
+    'legal_terms_title' => driyum_get_cms_text('legal_terms_title'),
+    'legal_terms_subtitle' => driyum_get_cms_text('legal_terms_subtitle'),
+    'legal_terms_effective_date' => driyum_get_cms_text('legal_terms_effective_date'),
+    'legal_terms_conditions' => driyum_get_cms_text('legal_terms_conditions'),
+    'legal_disclaimer' => driyum_get_cms_text('legal_disclaimer'),
+
+    'legal_refund_title' => driyum_get_cms_text('legal_refund_title'),
+    'legal_refund_subtitle' => driyum_get_cms_text('legal_refund_subtitle'),
+    'legal_refund_effective_date' => driyum_get_cms_text('legal_refund_effective_date'),
+    'legal_returns_refunds' => driyum_get_cms_text('legal_returns_refunds'),
+    'legal_cancellation_policy' => driyum_get_cms_text('legal_cancellation_policy'),
+    'legal_refund_process' => driyum_get_cms_text('legal_refund_process'),
     'about_story_image' => get_setting('about_story_image', 'assets/images/about_story.jpg'),
     'about_tradition_image' => get_setting('about_tradition_image', 'assets/images/tradition.jpg')
 ];
 
 $active_tab = isset($_GET['tab']) ? sanitize_input($_GET['tab']) : 'about';
-if (!in_array($active_tab, ['about', 'legal'])) {
+if (!in_array($active_tab, ['about', 'contact', 'legal'])) {
     $active_tab = 'about';
 }
+$legal_defaults_json = json_encode(driyum_legal_defaults(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 ?>
 
 <div class="space-y-6">
@@ -93,15 +117,18 @@ if (!in_array($active_tab, ['about', 'legal'])) {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
             <div>
                 <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Content Management (CMS)</h1>
-                <p class="text-sm text-slate-500 mt-0.5">Edit About page storytelling, cultural heritage narratives, and legal policy pages.</p>
+                <p class="text-sm text-slate-500 mt-0.5">Edit About story, Contact page copy, Privacy Policy, Terms & Conditions, and Refund Policy.</p>
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
                 <div class="flex p-1 bg-slate-100 rounded-xl text-xs font-medium">
-                    <a href="manage_pages.php?tab=about" id="btn-about" class="px-4 py-1.5 rounded-lg transition-all <?php echo $active_tab === 'about' ? 'bg-white text-slate-900 font-semibold shadow-sm' : 'text-slate-600 hover:text-slate-900'; ?>">
+                    <a href="manage_pages.php?tab=about" id="btn-about" class="px-3.5 py-1.5 rounded-lg transition-all <?php echo $active_tab === 'about' ? 'bg-white text-slate-900 font-semibold shadow-sm' : 'text-slate-600 hover:text-slate-900'; ?>">
                         About Story
                     </a>
-                    <a href="manage_pages.php?tab=legal" id="btn-legal" class="px-4 py-1.5 rounded-lg transition-all <?php echo $active_tab === 'legal' ? 'bg-white text-slate-900 font-semibold shadow-sm' : 'text-slate-600 hover:text-slate-900'; ?>">
+                    <a href="manage_pages.php?tab=contact" id="btn-contact" class="px-3.5 py-1.5 rounded-lg transition-all <?php echo $active_tab === 'contact' ? 'bg-white text-slate-900 font-semibold shadow-sm' : 'text-slate-600 hover:text-slate-900'; ?>">
+                        Contact Page
+                    </a>
+                    <a href="manage_pages.php?tab=legal" id="btn-legal" class="px-3.5 py-1.5 rounded-lg transition-all <?php echo $active_tab === 'legal' ? 'bg-white text-slate-900 font-semibold shadow-sm' : 'text-slate-600 hover:text-slate-900'; ?>">
                         Legal & Policies
                     </a>
                 </div>
@@ -247,39 +274,196 @@ if (!in_array($active_tab, ['about', 'legal'])) {
             </div>
         </div>
 
+        <!-- CONTACT PAGE COPY TAB -->
+        <div id="tab-contact" class="tab-content space-y-6 mt-6 <?php echo $active_tab === 'contact' ? '' : 'hidden'; ?>">
+            <div class="admin-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/70">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Contact Page Headline & Support Availability</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Customize the hero intro and support timings shown on <code class="px-1 py-0.5 bg-white rounded border border-slate-200">/contact</code>. Phone, email, address, WhatsApp, and map are managed in Contact Messages & Channels.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="../contact.php" target="_blank" class="btn-admin btn-admin-secondary text-xs">
+                        <i class="fas fa-external-link-alt mr-1"></i> Live Contact Page
+                    </a>
+                    <a href="manage_contact.php?tab=channels" class="btn-admin btn-admin-secondary text-xs">
+                        <i class="fas fa-address-book mr-1"></i> Phone, Map & Socials
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="admin-card p-5 space-y-4">
+                    <h3 class="text-sm font-bold text-slate-900 pb-2 border-b border-slate-100 flex items-center gap-2">
+                        <i class="fas fa-heading text-emerald-600"></i> Hero Intro Copy
+                    </h3>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Eyebrow Label</label>
+                        <input type="text" name="contact_hero_eyebrow" value="<?php echo htmlspecialchars($p['contact_hero_eyebrow']); ?>" class="admin-input text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Main Heading</label>
+                        <input type="text" name="contact_hero_title" value="<?php echo htmlspecialchars($p['contact_hero_title']); ?>" class="admin-input text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Subheading Description</label>
+                        <textarea name="contact_hero_desc" rows="3" class="admin-input text-xs resize-none"><?php echo htmlspecialchars($p['contact_hero_desc']); ?></textarea>
+                    </div>
+                </div>
+
+                <div class="admin-card p-5 space-y-4">
+                    <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <i class="far fa-clock text-emerald-600"></i> Support Schedule & SLA
+                        </h3>
+                        <button type="button" onclick="restoreFieldGroup(['contact_hero_eyebrow','contact_hero_title','contact_hero_desc','contact_support_hours','contact_response_time'])" class="text-[11px] font-semibold text-emerald-700 hover:underline">
+                            Restore Defaults
+                        </button>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Support Hours Pill</label>
+                        <input type="text" name="contact_support_hours" value="<?php echo htmlspecialchars($p['contact_support_hours']); ?>" class="admin-input text-xs" placeholder="Monday – Saturday, 10:00 AM to 6:30 PM IST">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Response Time Pill</label>
+                        <input type="text" name="contact_response_time" value="<?php echo htmlspecialchars($p['contact_response_time']); ?>" class="admin-input text-xs" placeholder="Typically replies within 24 business hours">
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- LEGAL TAB -->
         <div id="tab-legal" class="tab-content space-y-6 mt-6 <?php echo $active_tab === 'legal' ? '' : 'hidden'; ?>">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- Privacy Policy -->
-                <div class="admin-card p-5">
-                    <h3 class="text-sm font-bold text-slate-900 mb-3 pb-2 border-b border-slate-100 flex items-center gap-2">
-                        <i class="fas fa-user-shield text-blue-500"></i> Privacy Policy
+            <!-- Quick Toolbar & Formatting Guide -->
+            <div class="admin-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/70">
+                <div class="text-xs text-slate-600 flex items-start sm:items-center gap-2">
+                    <i class="fas fa-circle-info text-emerald-700 mt-0.5 sm:mt-0"></i>
+                    <span>
+                        Formatting guide: start headings with <code class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-[11px]">## Section Title</code> (builds the sidebar index) and list items with <code class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-[11px]">- Item</code>. Click <strong>Save Changes</strong> to publish.
+                    </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="../privacy-policy" target="_blank" class="btn-admin btn-admin-secondary text-[11px] py-1 px-2.5">
+                        <i class="fas fa-external-link-alt mr-1 text-[10px]"></i> Privacy Policy
+                    </a>
+                    <a href="../terms-conditions" target="_blank" class="btn-admin btn-admin-secondary text-[11px] py-1 px-2.5">
+                        <i class="fas fa-external-link-alt mr-1 text-[10px]"></i> Terms
+                    </a>
+                    <a href="../refund-policy" target="_blank" class="btn-admin btn-admin-secondary text-[11px] py-1 px-2.5">
+                        <i class="fas fa-external-link-alt mr-1 text-[10px]"></i> Refund Policy
+                    </a>
+                </div>
+            </div>
+
+            <!-- 1. Privacy Policy Card -->
+            <div class="admin-card p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fas fa-shield-halved text-emerald-700"></i> Privacy Policy (<code class="text-[11px] font-normal text-slate-500">/privacy-policy</code>)
                     </h3>
-                    <textarea name="legal_privacy_policy" rows="12" class="admin-input text-xs resize-none leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_privacy_policy']); ?></textarea>
+                    <button type="button" onclick="restoreFieldGroup(['legal_privacy_title','legal_privacy_subtitle','legal_privacy_effective_date','legal_privacy_policy'])" class="text-[11px] font-semibold text-emerald-700 hover:underline self-start sm:self-auto">
+                        Load Recommended Template
+                    </button>
                 </div>
 
-                <!-- Terms & Conditions -->
-                <div class="admin-card p-5">
-                    <h3 class="text-sm font-bold text-slate-900 mb-3 pb-2 border-b border-slate-100 flex items-center gap-2">
-                        <i class="fas fa-file-contract text-indigo-500"></i> Terms & Conditions
-                    </h3>
-                    <textarea name="legal_terms_conditions" rows="12" class="admin-input text-xs resize-none leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_terms_conditions']); ?></textarea>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-4">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Page Title</label>
+                        <input type="text" name="legal_privacy_title" value="<?php echo htmlspecialchars($p['legal_privacy_title']); ?>" class="admin-input text-xs font-semibold">
+                    </div>
+                    <div class="md:col-span-5">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
+                        <input type="text" name="legal_privacy_subtitle" value="<?php echo htmlspecialchars($p['legal_privacy_subtitle']); ?>" class="admin-input text-xs">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Updated Label</label>
+                        <input type="text" name="legal_privacy_effective_date" value="<?php echo htmlspecialchars($p['legal_privacy_effective_date']); ?>" class="admin-input text-xs" placeholder="December 2026">
+                    </div>
                 </div>
 
-                <!-- Returns & Refunds -->
-                <div class="admin-card p-5">
-                    <h3 class="text-sm font-bold text-slate-900 mb-3 pb-2 border-b border-slate-100 flex items-center gap-2">
-                        <i class="fas fa-undo text-amber-500"></i> Returns & Refund Policy
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Privacy Policy Body</label>
+                    <textarea name="legal_privacy_policy" rows="12" class="admin-input text-xs leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_privacy_policy']); ?></textarea>
+                </div>
+            </div>
+
+            <!-- 2. Terms & Conditions + Disclaimer Card -->
+            <div class="admin-card p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fas fa-file-contract text-indigo-600"></i> Terms & Conditions & Disclaimer (<code class="text-[11px] font-normal text-slate-500">/terms-conditions</code>)
                     </h3>
-                    <textarea name="legal_returns_refunds" rows="8" class="admin-input text-xs resize-none leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_returns_refunds']); ?></textarea>
+                    <button type="button" onclick="restoreFieldGroup(['legal_terms_title','legal_terms_subtitle','legal_terms_effective_date','legal_terms_conditions','legal_disclaimer'])" class="text-[11px] font-semibold text-emerald-700 hover:underline self-start sm:self-auto">
+                        Load Recommended Template
+                    </button>
                 </div>
 
-                <!-- Agricultural Disclaimer -->
-                <div class="admin-card p-5">
-                    <h3 class="text-sm font-bold text-slate-900 mb-3 pb-2 border-b border-slate-100 flex items-center gap-2">
-                        <i class="fas fa-exclamation-triangle text-rose-500"></i> Product Disclaimer
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-4">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Page Title</label>
+                        <input type="text" name="legal_terms_title" value="<?php echo htmlspecialchars($p['legal_terms_title']); ?>" class="admin-input text-xs font-semibold">
+                    </div>
+                    <div class="md:col-span-5">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
+                        <input type="text" name="legal_terms_subtitle" value="<?php echo htmlspecialchars($p['legal_terms_subtitle']); ?>" class="admin-input text-xs">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Updated Label</label>
+                        <input type="text" name="legal_terms_effective_date" value="<?php echo htmlspecialchars($p['legal_terms_effective_date']); ?>" class="admin-input text-xs" placeholder="December 2026">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-7">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Terms & Conditions Body</label>
+                        <textarea name="legal_terms_conditions" rows="12" class="admin-input text-xs leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_terms_conditions']); ?></textarea>
+                    </div>
+                    <div class="lg:col-span-5">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Food, Allergen & Agricultural Disclaimer</label>
+                        <textarea name="legal_disclaimer" rows="12" class="admin-input text-xs leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_disclaimer']); ?></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Refund & Cancellation Policy Card -->
+            <div class="admin-card p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fas fa-rotate-left text-amber-600"></i> Refund & Cancellation Policy (<code class="text-[11px] font-normal text-slate-500">/refund-policy</code>)
                     </h3>
-                    <textarea name="legal_disclaimer" rows="8" class="admin-input text-xs resize-none leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_disclaimer']); ?></textarea>
+                    <button type="button" onclick="restoreFieldGroup(['legal_refund_title','legal_refund_subtitle','legal_refund_effective_date','legal_returns_refunds','legal_cancellation_policy','legal_refund_process'])" class="text-[11px] font-semibold text-emerald-700 hover:underline self-start sm:self-auto">
+                        Load Recommended Template
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-4">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Page Title</label>
+                        <input type="text" name="legal_refund_title" value="<?php echo htmlspecialchars($p['legal_refund_title']); ?>" class="admin-input text-xs font-semibold">
+                    </div>
+                    <div class="md:col-span-5">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
+                        <input type="text" name="legal_refund_subtitle" value="<?php echo htmlspecialchars($p['legal_refund_subtitle']); ?>" class="admin-input text-xs">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Updated Label</label>
+                        <input type="text" name="legal_refund_effective_date" value="<?php echo htmlspecialchars($p['legal_refund_effective_date']); ?>" class="admin-input text-xs" placeholder="December 2026">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Returns, Eligibility & Unboxing Proof Rules</label>
+                    <textarea name="legal_returns_refunds" rows="9" class="admin-input text-xs leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_returns_refunds']); ?></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Order Cancellation Policy</label>
+                        <textarea name="legal_cancellation_policy" rows="7" class="admin-input text-xs leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_cancellation_policy']); ?></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Refund Review & Payout Timelines</label>
+                        <textarea name="legal_refund_process" rows="7" class="admin-input text-xs leading-relaxed font-mono"><?php echo htmlspecialchars($p['legal_refund_process']); ?></textarea>
+                    </div>
                 </div>
             </div>
         </div>
@@ -287,8 +471,22 @@ if (!in_array($active_tab, ['about', 'legal'])) {
 </div>
 
 <script>
+const LEGAL_CMS_DEFAULTS = <?php echo $legal_defaults_json; ?>;
+
 function switchTab(tab) {
     window.location.href = 'manage_pages.php?tab=' + encodeURIComponent(tab);
+}
+
+function restoreFieldGroup(keys) {
+    keys.forEach((key) => {
+        const el = document.querySelector(`[name="${key}"]`);
+        if (el && Object.prototype.hasOwnProperty.call(LEGAL_CMS_DEFAULTS, key)) {
+            el.value = LEGAL_CMS_DEFAULTS[key];
+        }
+    });
+    if (typeof showToast === 'function') {
+        showToast('Template loaded into editor. Click "Save Changes" to publish.', 'info');
+    }
 }
 </script>
 

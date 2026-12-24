@@ -42,93 +42,148 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <?php 
-    $page_title = 'Join the Crunch Club';
+    $page_title = 'Create Account';
     $page_description = "Join the DRIYUM family today. Create an account to track your snack orders, save your mountain favorites, and get exclusive harvest alerts.";
     include 'includes/head.php'; 
     ?>
 </head>
-<body class="bg-[#FFFEDC] min-h-screen flex items-center justify-center p-4">
+<body class="bg-[#f6f7f5] text-slate-900 font-sans antialiased min-h-screen flex items-center justify-center p-4 sm:p-6">
 
-    <div class="w-full max-w-5xl bg-white rounded-[3rem] shadow-2xl overflow-hidden flex flex-col md:flex-row-reverse min-h-[600px] anim-up">
-        
-        <!-- RIGHT: ARTWORK -->
-        <div class="w-full md:w-1/2 bg-[#24B25D] p-12 flex flex-col justify-between relative overflow-hidden text-white">
-            <a href="<?php echo get_url(''); ?>" class="font-heading font-bold text-2xl relative z-10"><i class="fas fa-arrow-left mr-2"></i> Back to Shop</a>
-            
-            <div class="relative z-10">
-                <h1 class="text-5xl font-heading font-bold mb-4">Join the Crunch Club.</h1>
-                <p class="text-lg font-sans opacity-80">Get exclusive deals, new harvest alerts, and faster checkout.</p>
+    <main class="w-full max-w-4xl bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12">
+
+        <!-- Left Brand Panel -->
+        <div class="md:col-span-5 bg-[#004F42] p-8 sm:p-10 text-white flex flex-col justify-between gap-8">
+            <div class="flex items-center justify-between gap-4">
+                <a href="<?php echo get_url(''); ?>" class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-100/90 hover:text-white transition-colors">
+                    <i class="fas fa-arrow-left text-[11px] text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Back to Store</span>
+                </a>
+                <span class="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[11px] font-semibold text-[#19DC7E]">
+                    New Member
+                </span>
             </div>
-            
-            <!-- Decor -->
-            <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-white rounded-full opacity-20 blur-3xl"></div>
-            <div class="absolute -bottom-10 -left-10 text-9xl opacity-20 rotate-[-12deg]">🥝</div>
+
+            <div>
+                <p class="text-xs font-semibold text-[#19DC7E] mb-2">Join Driyum</p>
+                <h1 class="!text-2xl sm:!text-3xl font-heading font-bold text-white leading-snug">
+                    Create your customer account
+                </h1>
+                <p class="text-sm text-emerald-100/80 mt-3 leading-relaxed">
+                    Save favourite packs to your wishlist, check out faster, and view your complete order history anytime.
+                </p>
+            </div>
+
+            <ul class="space-y-2.5 text-xs text-emerald-100/85 border-t border-white/15 pt-5">
+                <li class="flex items-center gap-2.5">
+                    <i class="fas fa-check text-[10px] text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Faster repeat checkout</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                    <i class="fas fa-check text-[10px] text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Wishlist synced across devices</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                    <i class="fas fa-check text-[10px] text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Full shipment history & invoices</span>
+                </li>
+            </ul>
         </div>
 
-        <!-- LEFT: FORM -->
-        <div class="w-full md:w-1/2 p-8 md:p-16 flex flex-col justify-center">
-            
-            <h2 class="text-3xl font-heading font-bold text-white mb-8">Create Account</h2>
-            
-            <?php if($error): ?>
-                <div class="bg-red-50 text-red-500 p-4 rounded-xl mb-6 font-bold flex items-center gap-2">
-                    <i class="fas fa-exclamation-circle"></i> <?php echo $error; ?>
+        <!-- Right Form Panel -->
+        <div class="md:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+            <div class="mb-6">
+                <h2 class="!text-2xl font-heading font-bold text-slate-900">Create Account</h2>
+                <p class="text-sm text-slate-500 mt-1">Fill in your details below to get started.</p>
+            </div>
+
+            <?php if ($error): ?>
+                <div class="bg-rose-50 border border-rose-200/80 text-rose-700 px-4 py-3 rounded-xl mb-6 text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+                    <i class="fas fa-circle-exclamation shrink-0" aria-hidden="true"></i>
+                    <span><?php echo htmlspecialchars($error); ?></span>
                 </div>
             <?php endif; ?>
 
             <form method="POST" class="space-y-4">
                 <div>
-                    <label class="block text-gray-400 font-bold mb-2 text-sm uppercase">Full Name</label>
-                    <input type="text" name="name" required placeholder="John Doe" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full">
+                    <label for="register-name" class="block text-xs font-semibold text-slate-600 mb-1.5">Full name</label>
+                    <input id="register-name"
+                           type="text"
+                           name="name"
+                           required
+                           autocomplete="name"
+                           value="<?php echo htmlspecialchars($_POST['name'] ?? ''); ?>"
+                           placeholder="Aarav Sharma"
+                           class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
                 </div>
 
                 <div>
-                    <label class="block text-gray-400 font-bold mb-2 text-sm uppercase">Email Address</label>
-                    <input type="email" name="email" required placeholder="hello@example.com" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full">
+                    <label for="register-email" class="block text-xs font-semibold text-slate-600 mb-1.5">Email address</label>
+                    <input id="register-email"
+                           type="email"
+                           name="email"
+                           required
+                           autocomplete="email"
+                           value="<?php echo htmlspecialchars($_POST['email'] ?? ''); ?>"
+                           placeholder="hello@example.com"
+                           class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
                 </div>
 
-                <div class="relative">
-                    <label class="block text-gray-400 font-bold mb-2 text-sm uppercase">Password</label>
+                <div>
+                    <label for="register-password" class="block text-xs font-semibold text-slate-600 mb-1.5">Password</label>
                     <div class="relative">
-                        <input type="password" name="password" id="register-password" required placeholder="••••••••" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full pr-12" oninput="validatePassword(this.value)">
-                        <button type="button" onclick="togglePasswordVisibility('register-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#24B25D] transition-colors focus:outline-none" aria-label="Toggle password visibility">
-                            <i class="fas fa-eye"></i>
+                        <input type="password"
+                               name="password"
+                               id="register-password"
+                               required
+                               autocomplete="new-password"
+                               placeholder="••••••••"
+                               oninput="validatePassword(this.value)"
+                               class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-11 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                        <button type="button"
+                                onclick="togglePasswordVisibility('register-password', this)"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors focus:outline-none cursor-pointer"
+                                aria-label="Toggle password visibility">
+                            <i class="fas fa-eye text-sm" aria-hidden="true"></i>
                         </button>
                     </div>
-                    
+
                     <!-- Password Validator UI -->
-                    <div id="password-validator" class="mt-4 space-y-2 hidden">
-                        <div class="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                            <div id="strength-bar" class="h-full w-0 transition-all duration-500 bg-red-500"></div>
+                    <div id="password-validator" class="mt-3 space-y-2.5 hidden">
+                        <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                            <div id="strength-bar" class="h-full w-0 transition-all duration-300 bg-red-500"></div>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <div id="crit-length" class="text-[10px] font-bold text-gray-400 uppercase flex items-center gap-1.5">
-                                <i class="fas fa-circle text-[6px]"></i> 8+ Characters
+                            <div id="crit-length" class="text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
+                                <i class="fas fa-circle text-[6px]" aria-hidden="true"></i> 8+ characters
                             </div>
-                            <div id="crit-upper" class="text-[10px] font-bold text-gray-400 uppercase flex items-center gap-1.5">
-                                <i class="fas fa-circle text-[6px]"></i> Uppercase Letter
+                            <div id="crit-upper" class="text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
+                                <i class="fas fa-circle text-[6px]" aria-hidden="true"></i> Uppercase letter
                             </div>
-                            <div id="crit-number" class="text-[10px] font-bold text-gray-400 uppercase flex items-center gap-1.5">
-                                <i class="fas fa-circle text-[6px]"></i> One Number
+                            <div id="crit-number" class="text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
+                                <i class="fas fa-circle text-[6px]" aria-hidden="true"></i> One number
                             </div>
-                            <div id="crit-special" class="text-[10px] font-bold text-gray-400 uppercase flex items-center gap-1.5">
-                                <i class="fas fa-circle text-[6px]"></i> Special Char
+                            <div id="crit-special" class="text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
+                                <i class="fas fa-circle text-[6px]" aria-hidden="true"></i> Special character
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <button type="submit" class="btn-chunky btn-primary w-full py-4 text-lg shadow-xl hover:shadow-2xl hover:-translate-y-1 bg-black text-white hover:bg-[#24B25D]">
-                    Sign Up <i class="fas fa-user-plus ml-2 opacity-70"></i>
+                <button type="submit"
+                        class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-[#004F42] hover:bg-[#003b31] text-white text-sm font-semibold transition-colors cursor-pointer mt-2">
+                    <span>Create Account</span>
+                    <i class="fas fa-arrow-right text-xs text-[#19DC7E]" aria-hidden="true"></i>
                 </button>
             </form>
 
-            <div class="mt-8 text-center text-gray-500 font-sans">
-                Already have an account? <a href="<?php echo get_url('login'); ?>" class=" font-bold text-black hover:text-[#24B25D] underline decoration-wavy">Log In</a>
+            <div class="mt-6 pt-5 border-t border-slate-100 text-center text-xs sm:text-sm text-slate-500">
+                Already have an account?
+                <a href="<?php echo get_url('login'); ?>" class="font-semibold text-[#004F42] hover:underline ml-1">
+                    Sign In
+                </a>
             </div>
-            
         </div>
-    </div>
+    </main>
 
 </body>
 </html>

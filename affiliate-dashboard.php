@@ -48,125 +48,244 @@ foreach($all_aff_orders as $o) {
 
 $referral_link = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://$_SERVER[HTTP_HOST]" . dirname($_SERVER['PHP_SELF']) . "/" . $aff['code'];
 
+$page_title = 'Creator Dashboard';
+$active_user_tab = 'affiliate';
+$portal_is_affiliate = true;
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <?php 
-    $page_title = 'Creator Dashboard';
-    include 'includes/head.php'; 
-    ?>
+    <?php include 'includes/head.php'; ?>
 </head>
-<body class="bg-[#FFFEDC] font-sans">
+<body class="bg-[#f6f7f5] text-slate-900 font-sans antialiased">
 
-    <?php include 'includes/header.php'; ?>
+<?php include 'includes/header.php'; ?>
 
-    <div class="container mx-auto px-6 py-12">
-        
-        <!-- HEADER -->
-        <div class="flex flex-col md:flex-row justify-between items-center mb-12 gap-6 anim-up">
-            <div class="flex items-center gap-6">
-                <div class="w-20 h-20 bg-black text-[#24B25D] rounded-[30px] flex items-center justify-center text-4xl shadow-xl">
-                    <i class="fas fa-bolt"></i>
-                </div>
-                <div>
-                    <span class="text-xs font-black uppercase tracking-widest text-[#24B25D]">Driyum Creator</span>
-                    <h1 class="text-4xl md:text-5xl font-heading font-black text-gray-900">Dashboard</h1>
-                </div>
-            </div>
-            
-            <!-- Link Copy Card -->
-            <div class="bg-white p-2 pl-6 rounded-full shadow-lg border border-gray-100 flex items-center gap-4 max-w-full">
-                <div class="hidden md:block text-xs font-bold text-gray-400 uppercase tracking-widest">Your Link:</div>
-                <div class="font-mono font-bold text-gray-800 text-sm truncate max-w-[200px] md:max-w-none"><?php echo $referral_link; ?></div>
-                <button onclick="navigator.clipboard.writeText('<?php echo $referral_link; ?>'); showToast('Link Copied!', 'success')" class="w-10 h-10 bg-[#24B25D] rounded-full flex items-center justify-center text-black hover:scale-110 transition shadow-md">
-                    <i class="fas fa-copy"></i>
-                </button>
-            </div>
-        </div>
+<main class="container mx-auto px-4 lg:px-8 py-8 lg:py-12 min-h-[75vh]">
+    <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
 
-        <!-- STATS GRID -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16 anim-up delay-100">
-            <!-- Earnings -->
-            <div class="bg-black text-white p-10 rounded-[40px] shadow-2xl relative overflow-hidden group">
-                <div class="relative z-10">
-                    <div class="text-xs font-black uppercase tracking-widest text-gray-500 mb-2">Total Earnings</div>
-                    <div class="text-5xl font-heading font-black text-[#24B25D]">₹<?php echo number_format($total_earned); ?></div>
-                    <div class="mt-4 text-xs font-bold text-gray-400">+₹<?php echo number_format($pending_comm); ?> pending</div>
-                </div>
-                <!-- Decor -->
-                <div class="absolute right-0 top-0 w-32 h-32 bg-[#24B25D] rounded-full blur-[60px] opacity-20 -mr-10 -mt-10 group-hover:opacity-30 transition"></div>
-            </div>
-            
-            <!-- Referrals -->
-            <div class="bg-white p-10 rounded-[40px] shadow-sm border border-gray-100 group hover:border-[#24B25D] transition-colors">
-                <div class="w-12 h-12 bg-blue-50 text-blue-500 rounded-2xl flex items-center justify-center text-xl mb-6">
-                    <i class="fas fa-users"></i>
-                </div>
-                <div class="text-xs font-black uppercase tracking-widest text-gray-400 mb-2">Total Orders</div>
-                <div class="text-4xl font-heading font-black text-gray-900"><?php echo $total_orders; ?></div>
-            </div>
+        <?php include 'includes/user_sidebar.php'; ?>
 
-            <!-- Commission Rate -->
-            <div class="bg-white p-10 rounded-[40px] shadow-sm border border-gray-100 group hover:border-[#24B25D] transition-colors">
-                 <div class="w-12 h-12 bg-orange-50 text-orange-500 rounded-2xl flex items-center justify-center text-xl mb-6">
-                    <i class="fas fa-percentage"></i>
-                </div>
-                <div class="text-xs font-black uppercase tracking-widest text-gray-400 mb-2">Your Rate</div>
-                <div class="text-4xl font-heading font-black text-gray-900"><?php echo floatval($aff['commission_rate']); ?>%</div>
-                <div class="mt-2 text-[10px] font-bold bg-green-100 text-green-700 px-3 py-1 rounded-full inline-block">Code: <?php echo $aff['code']; ?></div>
-            </div>
-        </div>
+        <div class="flex-1 min-w-0 w-full space-y-6">
 
-        <!-- RECENT ACTIVITY -->
-        <div class="bg-white rounded-[50px] p-8 md:p-12 shadow-sm border border-gray-100 anim-up delay-200">
-            <h3 class="text-2xl font-heading font-black mb-8 text-gray-900">Recent Referrals</h3>
-            
-            <div class="overflow-x-auto">
-                <table class="w-full text-left">
-                    <thead>
-                        <tr class="text-xs font-black uppercase tracking-widest text-gray-400 border-b border-gray-100">
-                            <th class="pb-6 pl-4">Date</th>
-                            <th class="pb-6">Order ID</th>
-                            <th class="pb-6">Total Sale</th>
-                            <th class="pb-6">Your Cut</th>
-                            <th class="pb-6 text-right pr-4">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody class="font-sans font-bold text-gray-600">
-                        <?php foreach($orders as $o): ?>
-                        <tr class="border-b border-gray-50 hover:bg-gray-50 transition group">
-                            <td class="py-6 pl-4 text-sm"><?php echo date('M d, Y', strtotime($o['created_at'])); ?></td>
-                            <td class="py-6 text-sm">#<?php echo $o['order_number']; ?></td>
-                            <td class="py-6 text-gray-900">₹<?php echo number_format($o['total']); ?></td>
-                            <td class="py-6 text-[#24B25D]">₹<?php echo number_format($o['affiliate_commission']); ?></td>
-                            <td class="py-6 text-right pr-4">
-                                <span class="px-3 py-1 rounded-full text-[10px] uppercase tracking-widest
-                                    <?php echo $o['order_status'] == 'delivered' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'; ?>">
-                                    <?php echo $o['order_status']; ?>
-                                </span>
-                            </td>
-                        </tr>
+            <!-- Portal Header & Referral Link -->
+            <section class="bg-[#004F42] rounded-2xl p-6 sm:p-8 text-white space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <p class="text-xs font-semibold text-[#19DC7E]">Creator partner</p>
+                        <h1 class="!text-2xl sm:!text-3xl font-heading font-bold text-white mt-1">Creator Hub</h1>
+                        <p class="text-sm text-emerald-100/80 mt-1.5">
+                            Share your referral link and track commissions on every delivered order.
+                        </p>
+                    </div>
+                    <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white shrink-0 self-start sm:self-auto tabular-nums">
+                        <i class="fas fa-tag text-[11px] text-[#19DC7E]" aria-hidden="true"></i>
+                        <span>Code: <?php echo htmlspecialchars($aff['code']); ?></span>
+                    </span>
+                </div>
+
+                <!-- Copy Referral Link Bar -->
+                <div class="bg-white/10 border border-white/15 rounded-xl p-2 pl-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span class="text-xs font-semibold text-[#19DC7E] shrink-0">Your link</span>
+                        <input type="text"
+                               readonly
+                               value="<?php echo htmlspecialchars($referral_link, ENT_QUOTES, 'UTF-8'); ?>"
+                               onclick="this.select();"
+                               aria-label="Your referral link"
+                               class="w-full min-w-0 bg-transparent text-xs sm:text-sm font-mono text-white/95 focus:outline-none truncate">
+                    </div>
+                    <button type="button"
+                            id="copy-ref-btn"
+                            onclick="copyReferralLink(this)"
+                            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#19DC7E] hover:bg-[#15c56f] text-[#003b31] text-xs font-bold transition-colors cursor-pointer shrink-0">
+                        <i class="fas fa-copy text-[11px]" aria-hidden="true"></i>
+                        <span>Copy Link</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- KPI Cards -->
+            <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <span class="text-xs font-semibold text-slate-500">Total earnings</span>
+                        <span class="w-8 h-8 rounded-lg bg-emerald-50 text-[#004F42] flex items-center justify-center">
+                            <i class="fas fa-indian-rupee-sign text-xs" aria-hidden="true"></i>
+                        </span>
+                    </div>
+                    <div class="text-3xl font-heading font-bold text-slate-900 tabular-nums">
+                        ₹<?php echo number_format((float)$total_earned); ?>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1.5 tabular-nums">
+                        ₹<?php echo number_format((float)$pending_comm); ?> pending payout
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <span class="text-xs font-semibold text-slate-500">Referred orders</span>
+                        <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                            <i class="fas fa-bag-shopping text-xs" aria-hidden="true"></i>
+                        </span>
+                    </div>
+                    <div class="text-3xl font-heading font-bold text-slate-900 tabular-nums">
+                        <?php echo number_format((int)$total_orders); ?>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1.5">
+                        Lifetime attributed orders
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <span class="text-xs font-semibold text-slate-500">Commission rate</span>
+                        <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                            <i class="fas fa-percent text-xs" aria-hidden="true"></i>
+                        </span>
+                    </div>
+                    <div class="text-3xl font-heading font-bold text-[#004F42] tabular-nums">
+                        <?php echo floatval($aff['commission_rate']); ?>%
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1.5">
+                        Active code: <span class="font-mono font-semibold text-slate-700"><?php echo htmlspecialchars($aff['code']); ?></span>
+                    </p>
+                </div>
+            </section>
+
+            <!-- Recent Referrals -->
+            <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between gap-4">
+                    <div>
+                        <h3 class="text-lg font-heading font-bold text-slate-900">Recent Referrals</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Order attribution and commission breakdown</p>
+                    </div>
+                    <span class="text-xs font-medium text-slate-500 tabular-nums">
+                        <?php echo number_format((int)$total_orders); ?> total
+                    </span>
+                </div>
+
+                <?php if (empty($orders)): ?>
+                    <div class="px-6 py-14 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-400 flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-share-nodes text-lg" aria-hidden="true"></i>
+                        </div>
+                        <h4 class="text-base font-heading font-bold text-slate-900 mb-1">No referrals yet</h4>
+                        <p class="text-sm text-slate-500 max-w-sm mx-auto">
+                            Copy your link above and share it with your audience to start earning commissions.
+                        </p>
+                    </div>
+                <?php else: ?>
+                    <!-- Mobile Referral Cards -->
+                    <div class="md:hidden divide-y divide-slate-100">
+                        <?php foreach ($orders as $o):
+                            $status_key = strtolower($o['order_status'] ?? 'pending');
+                            $status_class = match ($status_key) {
+                                'delivered' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+                                'confirmed' => 'bg-teal-50 text-teal-700 border-teal-200/80',
+                                'shipped', 'out_for_delivery' => 'bg-sky-50 text-sky-700 border-sky-200/80',
+                                'cancelled', 'failed' => 'bg-rose-50 text-rose-700 border-rose-200/80',
+                                default => 'bg-amber-50 text-amber-700 border-amber-200/80',
+                            };
+                        ?>
+                            <div class="p-5 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-xs font-bold text-slate-900 tabular-nums">
+                                        #<?php echo htmlspecialchars($o['order_number']); ?>
+                                    </span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border capitalize <?php echo $status_class; ?>">
+                                        <?php echo htmlspecialchars(str_replace('_', ' ', $status_key)); ?>
+                                    </span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                                    <span><?php echo date('M d, Y', strtotime($o['created_at'])); ?></span>
+                                    <span>Sale: <strong class="text-slate-800">₹<?php echo number_format((float)$o['total']); ?></strong></span>
+                                </div>
+                                <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs tabular-nums">
+                                    <span class="text-slate-500">Your commission</span>
+                                    <span class="font-heading font-bold text-[#004F42] text-sm">₹<?php echo number_format((float)$o['affiliate_commission']); ?></span>
+                                </div>
+                            </div>
                         <?php endforeach; ?>
-                        
-                        <?php if(count($orders) == 0): ?>
-                            <tr>
-                                <td colspan="5" class="py-20 text-center text-gray-400">
-                                    <div class="text-4xl mb-4">🕸️</div>
-                                    No referrals yet. Share your link to start earning!
-                                </td>
-                            </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-            <?php echo render_pagination($pagination['total_pages'], $pagination['current_page']); ?>
+                    </div>
+
+                    <!-- Desktop Table -->
+                    <div class="hidden md:block overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="text-xs font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-100">
+                                    <th class="py-3.5 pl-6 pr-4">Date</th>
+                                    <th class="py-3.5 px-4">Order ID</th>
+                                    <th class="py-3.5 px-4">Order Total</th>
+                                    <th class="py-3.5 px-4">Commission</th>
+                                    <th class="py-3.5 pl-4 pr-6 text-right">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <?php foreach ($orders as $o):
+                                    $status_key = strtolower($o['order_status'] ?? 'pending');
+                                    $status_class = match ($status_key) {
+                                        'delivered' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+                                        'confirmed' => 'bg-teal-50 text-teal-700 border-teal-200/80',
+                                        'shipped', 'out_for_delivery' => 'bg-sky-50 text-sky-700 border-sky-200/80',
+                                        'cancelled', 'failed' => 'bg-rose-50 text-rose-700 border-rose-200/80',
+                                        default => 'bg-amber-50 text-amber-700 border-amber-200/80',
+                                    };
+                                ?>
+                                    <tr class="hover:bg-slate-50/60 transition-colors">
+                                        <td class="py-4 pl-6 pr-4 text-slate-600 tabular-nums">
+                                            <?php echo date('M d, Y', strtotime($o['created_at'])); ?>
+                                        </td>
+                                        <td class="py-4 px-4 font-mono font-semibold text-slate-900 tabular-nums">
+                                            #<?php echo htmlspecialchars($o['order_number']); ?>
+                                        </td>
+                                        <td class="py-4 px-4 font-semibold text-slate-900 tabular-nums">
+                                            ₹<?php echo number_format((float)$o['total']); ?>
+                                        </td>
+                                        <td class="py-4 px-4 font-bold text-[#004F42] tabular-nums">
+                                            ₹<?php echo number_format((float)$o['affiliate_commission']); ?>
+                                        </td>
+                                        <td class="py-4 pl-4 pr-6 text-right">
+                                            <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold border capitalize <?php echo $status_class; ?>">
+                                                <?php echo htmlspecialchars(str_replace('_', ' ', $status_key)); ?>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <?php if (($pagination['total_pages'] ?? 1) > 1): ?>
+                        <div class="px-6 py-4 border-t border-slate-100">
+                            <?php echo render_pagination($pagination['total_pages'], $pagination['current_page']); ?>
+                        </div>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </section>
+
         </div>
-
     </div>
+</main>
 
-    <?php include 'includes/footer.php'; ?>
+<script>
+function copyReferralLink(btn) {
+    const link = <?php echo json_encode($referral_link); ?>;
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(link).then(() => {
+        if (typeof showToast === 'function') {
+            showToast('Referral link copied!', 'success');
+        }
+        if (btn) {
+            const orig = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check text-[11px]" aria-hidden="true"></i><span>Copied</span>';
+            setTimeout(() => { btn.innerHTML = orig; }, 1800);
+        }
+    });
+}
+</script>
 
+<?php include 'includes/footer.php'; ?>
 </body>
 </html>
 

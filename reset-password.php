@@ -46,80 +46,126 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$error) {
     <?php 
     $page_title = 'Reset Password';
     include 'includes/head.php'; 
+    $token_invalid = (!$reset_request || !empty($reset_request['is_expired']));
     ?>
 </head>
-<body class="bg-[#FFFEDC] min-h-screen flex items-center justify-center p-4">
+<body class="bg-[#f6f7f5] text-slate-900 font-sans antialiased min-h-screen flex items-center justify-center p-4 sm:p-6">
 
-    <div class="w-full max-w-md bg-white rounded-[3rem] shadow-2xl overflow-hidden p-8 md:p-12 anim-up">
-        
-        <div class="text-center mb-8">
-            <a href="<?php echo get_url('index'); ?>" class="inline-block mb-6">
-                <img src="assets/images/logo.svg" alt="Driyum Logo" class="w-24 mx-auto">
+    <main class="w-full max-w-md bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="bg-[#004F42] px-6 py-4 flex items-center justify-between">
+            <a href="<?php echo get_url(''); ?>" class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-100/90 hover:text-white transition-colors">
+                <i class="fas fa-arrow-left text-[11px] text-[#19DC7E]" aria-hidden="true"></i>
+                <span>Back to Store</span>
             </a>
-            <h1 class="text-3xl font-heading font-bold text-gray-900">Set New Password</h1>
-            <p class="text-gray-500 font-sans mt-2">Almost there! Choose a strong password.</p>
+            <span class="text-xs font-semibold text-[#19DC7E]">Account security</span>
         </div>
 
-        <?php if($error): ?>
-            <div class="bg-red-50 text-red-500 p-6 rounded-2xl mb-8 border border-red-100 text-center">
-                <div class="text-4xl mb-3">⚠️</div>
-                <p class="font-bold"><?php echo $error; ?></p>
-                <a href="<?php echo get_url('forgot-password'); ?>" class="inline-block mt-4 text-[#24B25D] font-black uppercase tracking-widest text-xs hover:underline">Request New Link</a>
+        <div class="p-6 sm:p-8">
+            <div class="text-center mb-6">
+                <a href="<?php echo get_url('index'); ?>" class="inline-block mb-4">
+                    <img src="<?php echo get_url('assets/images/logo.svg'); ?>" alt="Driyum" class="h-8 w-auto mx-auto">
+                </a>
+                <h1 class="!text-2xl font-heading font-bold text-slate-900">Set New Password</h1>
+                <p class="text-sm text-slate-500 mt-1.5">Choose a strong password to secure your account.</p>
             </div>
-        <?php else: ?>
-            <form method="POST" class="space-y-6">
-                <div class="space-y-2">
-                    <label class="block text-gray-400 font-bold mb-2 text-sm uppercase">New Password</label>
-                    <div class="relative group">
-                        <input type="password" name="password" id="new_password" required placeholder="••••••••" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full pr-14" oninput="validatePassword(this.value)">
-                        <button type="button" onclick="togglePasswordVisibility('new_password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-gray-300 hover:text-black transition-colors focus:outline-none">
-                            <i class="fas fa-eye text-lg"></i>
-                        </button>
-                    </div>
 
-                    <!-- Password Validator UI -->
-                    <div id="password-validator" class="mt-4 space-y-3 hidden anim-up">
-                        <div class="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                            <div id="strength-bar" class="h-full w-0 transition-all duration-500 bg-red-500"></div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-y-2 gap-x-4">
-                            <div id="crit-length" class="text-[9px] font-black text-gray-400 uppercase flex items-center gap-2">
-                                <i class="fas fa-circle text-[6px]"></i> 8+ Characters
-                            </div>
-                            <div id="crit-upper" class="text-[9px] font-black text-gray-400 uppercase flex items-center gap-2">
-                                <i class="fas fa-circle text-[6px]"></i> Uppercase
-                            </div>
-                            <div id="crit-number" class="text-[9px] font-black text-gray-400 uppercase flex items-center gap-2">
-                                <i class="fas fa-circle text-[6px]"></i> One Number
-                            </div>
-                            <div id="crit-special" class="text-[9px] font-black text-gray-400 uppercase flex items-center gap-2">
-                                <i class="fas fa-circle text-[6px]"></i> Special Char
-                            </div>
-                        </div>
+            <?php if ($token_invalid): ?>
+                <div class="bg-rose-50 border border-rose-200/80 rounded-xl p-6 text-center space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                        <i class="fas fa-triangle-exclamation text-lg" aria-hidden="true"></i>
                     </div>
+                    <p class="text-sm font-semibold text-rose-800 leading-relaxed"><?php echo htmlspecialchars($error); ?></p>
+                    <a href="<?php echo get_url('forgot-password'); ?>"
+                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#004F42] hover:bg-[#003b31] text-white text-xs font-semibold transition-colors">
+                        <span>Request New Link</span>
+                        <i class="fas fa-arrow-right text-[11px] text-[#19DC7E]" aria-hidden="true"></i>
+                    </a>
                 </div>
-
-                <div class="space-y-2">
-                    <label class="block text-gray-400 font-bold mb-2 text-sm uppercase">Confirm Password</label>
-                    <div class="relative group">
-                        <input type="password" name="confirm_password" id="confirm_password" required placeholder="••••••••" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full pr-14">
-                        <button type="button" onclick="togglePasswordVisibility('confirm_password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-gray-300 hover:text-black transition-colors focus:outline-none">
-                            <i class="fas fa-eye text-lg"></i>
-                        </button>
+            <?php else: ?>
+                <?php if ($error): ?>
+                    <div class="bg-rose-50 border border-rose-200/80 text-rose-700 px-4 py-3 rounded-xl mb-5 text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+                        <i class="fas fa-circle-exclamation shrink-0" aria-hidden="true"></i>
+                        <span><?php echo htmlspecialchars($error); ?></span>
                     </div>
-                </div>
+                <?php endif; ?>
 
-                <button type="submit" class="btn-chunky btn-primary w-full py-4 text-lg shadow-xl hover:shadow-2xl hover:-translate-y-1">
-                    Reset Password <i class="fas fa-lock ml-2 opacity-70"></i>
-                </button>
-            </form>
-        <?php endif; ?>
+                <form method="POST" class="space-y-5">
+                    <div>
+                        <label for="new_password" class="block text-xs font-semibold text-slate-600 mb-1.5">New password</label>
+                        <div class="relative">
+                            <input type="password"
+                                   name="password"
+                                   id="new_password"
+                                   required
+                                   autocomplete="new-password"
+                                   placeholder="••••••••"
+                                   oninput="validatePassword(this.value)"
+                                   class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-11 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                            <button type="button"
+                                    onclick="togglePasswordVisibility('new_password', this)"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors focus:outline-none cursor-pointer"
+                                    aria-label="Toggle password visibility">
+                                <i class="fas fa-eye text-sm" aria-hidden="true"></i>
+                            </button>
+                        </div>
 
-        <div class="mt-8 text-center text-gray-500 font-sans">
-            Back to <a href="<?php echo get_url('login'); ?>" class="text-black font-bold hover:text-[#24B25D] underline decoration-wavy">Log In</a>
+                        <!-- Password Validator UI -->
+                        <div id="password-validator" class="mt-3 space-y-2.5 hidden">
+                            <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                <div id="strength-bar" class="h-full w-0 transition-all duration-300 bg-red-500"></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div id="crit-length" class="text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
+                                    <i class="fas fa-circle text-[6px]" aria-hidden="true"></i> 8+ characters
+                                </div>
+                                <div id="crit-upper" class="text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
+                                    <i class="fas fa-circle text-[6px]" aria-hidden="true"></i> Uppercase
+                                </div>
+                                <div id="crit-number" class="text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
+                                    <i class="fas fa-circle text-[6px]" aria-hidden="true"></i> One number
+                                </div>
+                                <div id="crit-special" class="text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
+                                    <i class="fas fa-circle text-[6px]" aria-hidden="true"></i> Special character
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="confirm_password" class="block text-xs font-semibold text-slate-600 mb-1.5">Confirm password</label>
+                        <div class="relative">
+                            <input type="password"
+                                   name="confirm_password"
+                                   id="confirm_password"
+                                   required
+                                   autocomplete="new-password"
+                                   placeholder="••••••••"
+                                   class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-11 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                            <button type="button"
+                                    onclick="togglePasswordVisibility('confirm_password', this)"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors focus:outline-none cursor-pointer"
+                                    aria-label="Toggle confirm password visibility">
+                                <i class="fas fa-eye text-sm" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit"
+                            class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-[#004F42] hover:bg-[#003b31] text-white text-sm font-semibold transition-colors cursor-pointer">
+                        <span>Update Password</span>
+                        <i class="fas fa-lock text-xs text-[#19DC7E]" aria-hidden="true"></i>
+                    </button>
+                </form>
+            <?php endif; ?>
+
+            <div class="mt-6 pt-5 border-t border-slate-100 text-center text-xs sm:text-sm text-slate-500">
+                Back to
+                <a href="<?php echo get_url('login'); ?>" class="font-semibold text-[#004F42] hover:underline ml-1">
+                    Sign In
+                </a>
+            </div>
         </div>
-        
-    </div>
+    </main>
 
 </body>
 </html>

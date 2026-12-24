@@ -81,6 +81,9 @@ $total_all_messages = fetch_one("SELECT COUNT(*) as count FROM contact_messages"
             </h1>
         </div>
         <div class="flex items-center gap-2.5 flex-wrap">
+            <a href="manage_pages.php?tab=contact" class="btn-admin-secondary text-xs inline-flex items-center gap-2">
+                <i class="fas fa-pen-to-square text-emerald-700"></i> Edit Page Copy & Hours
+            </a>
             <a href="../contact.php" target="_blank" class="btn-admin-secondary text-xs inline-flex items-center gap-2">
                 <i class="fas fa-external-link-alt text-slate-400"></i> View Live Contact Page
             </a>

@@ -63,76 +63,123 @@ $error = $flash ? $flash['message'] : '';
 <html lang="en">
 <head>
     <?php 
-    $page_title = 'Welcome Back to the Valley';
+    $page_title = 'Sign In';
     $page_description = "Sign in to your DRIYUM account to access your snack wishlist, manage orders, and unlock mountain-fresh deals.";
     include 'includes/head.php'; 
     ?>
 </head>
-<body class="bg-[#FFFEDC] min-h-screen flex items-center justify-center p-4">
+<body class="bg-[#f6f7f5] text-slate-900 font-sans antialiased min-h-screen flex items-center justify-center p-4 sm:p-6">
 
-    <div class="w-full max-w-5xl bg-white rounded-[3rem] shadow-2xl overflow-hidden flex flex-col md:flex-row min-h-[600px] anim-up">
-        
-        <!-- LEFT: ARTWORK -->
-        <div class="w-full md:w-1/2 bg-[#24B25D] p-12 flex flex-col justify-between relative overflow-hidden">
-            <a href="<?php echo get_url(''); ?>" class="text-white font-heading font-bold text-2xl relative z-10"><i class="fas fa-arrow-left mr-2"></i> Back to Shop</a>
-            
-            <div class="relative z-10">
-                <h1 class="text-5xl font-heading font-bold text-white mb-4">Welcome Back!</h1>
-                <p class="text-green-50 text-lg font-sans">Your daily dose of pure mountain happiness is waiting.</p>
+    <main class="w-full max-w-4xl bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12">
+
+        <!-- Left Brand Panel -->
+        <div class="md:col-span-5 bg-[#004F42] p-8 sm:p-10 text-white flex flex-col justify-between gap-8">
+            <div class="flex items-center justify-between gap-4">
+                <a href="<?php echo get_url(''); ?>" class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-100/90 hover:text-white transition-colors">
+                    <i class="fas fa-arrow-left text-[11px] text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Back to Store</span>
+                </a>
+                <span class="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[11px] font-semibold text-[#19DC7E]">
+                    Customer Portal
+                </span>
             </div>
-            
-            <!-- Decor -->
-            <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-white rounded-full opacity-10 blur-3xl"></div>
-            <div class="absolute -bottom-10 -right-10 text-9xl opacity-20 rotate-12">🍎</div>
+
+            <div>
+                <p class="text-xs font-semibold text-[#19DC7E] mb-2">Welcome back</p>
+                <h1 class="!text-2xl sm:!text-3xl font-heading font-bold text-white leading-snug">
+                    Sign in to your Driyum account
+                </h1>
+                <p class="text-sm text-emerald-100/80 mt-3 leading-relaxed">
+                    Track shipments in real time, download order invoices, and reorder your favourite snacks in seconds.
+                </p>
+            </div>
+
+            <ul class="space-y-2.5 text-xs text-emerald-100/85 border-t border-white/15 pt-5">
+                <li class="flex items-center gap-2.5">
+                    <i class="fas fa-check text-[10px] text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Live shipment & courier status</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                    <i class="fas fa-check text-[10px] text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Saved wishlist & instant reorders</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                    <i class="fas fa-check text-[10px] text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Tax invoices ready when confirmed</span>
+                </li>
+            </ul>
         </div>
 
-        <!-- RIGHT: FORM -->
-        <div class="w-full md:w-1/2 p-8 md:p-16 flex flex-col justify-center">
-            
-            <h2 class="text-3xl font-heading font-bold text-white mb-8">Sign In</h2>
-            
-            <?php if($flash): ?>
-                <div class="<?php echo $flash['type'] === 'error' ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-600'; ?> p-4 rounded-xl mb-6 font-bold flex items-center gap-2">
-                    <i class="fas <?php echo $flash['type'] === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle'; ?>"></i> 
-                    <?php echo $flash['message']; ?>
+        <!-- Right Form Panel -->
+        <div class="md:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+            <div class="mb-6">
+                <h2 class="!text-2xl font-heading font-bold text-slate-900">Sign In</h2>
+                <p class="text-sm text-slate-500 mt-1">Enter your email and password to continue.</p>
+            </div>
+
+            <?php if ($flash): ?>
+                <div class="<?php echo $flash['type'] === 'error' ? 'bg-rose-50 border border-rose-200/80 text-rose-700' : 'bg-emerald-50 border border-emerald-200/80 text-emerald-700'; ?> px-4 py-3 rounded-xl mb-6 text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+                    <i class="fas <?php echo $flash['type'] === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'; ?> shrink-0" aria-hidden="true"></i>
+                    <span><?php echo htmlspecialchars($flash['message']); ?></span>
                 </div>
             <?php endif; ?>
 
-            <form method="POST" class="space-y-6">
+            <form method="POST" class="space-y-5">
                 <div>
-                    <label class="block text-gray-400 font-bold mb-2 text-sm uppercase">Email Address</label>
-                    <input type="email" name="email" required placeholder="hello@example.com" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full">
+                    <label for="login-email" class="block text-xs font-semibold text-slate-600 mb-1.5">Email address</label>
+                    <input id="login-email"
+                           type="email"
+                           name="email"
+                           required
+                           autocomplete="email"
+                           placeholder="hello@example.com"
+                           class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
                 </div>
 
-                <div class="relative">
-                    <label class="block text-gray-400 font-bold mb-2 text-sm uppercase">Password</label>
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="login-password" class="block text-xs font-semibold text-slate-600">Password</label>
+                        <a href="<?php echo get_url('forgot-password'); ?>" class="text-xs font-semibold text-[#004F42] hover:underline">
+                            Forgot password?
+                        </a>
+                    </div>
                     <div class="relative">
-                        <input type="password" name="password" id="login-password" required placeholder="••••••••" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full pr-12">
-                        <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#24B25D] transition-colors focus:outline-none" aria-label="Toggle password visibility">
-                            <i class="fas fa-eye"></i>
+                        <input type="password"
+                               name="password"
+                               id="login-password"
+                               required
+                               autocomplete="current-password"
+                               placeholder="••••••••"
+                               class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-11 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                        <button type="button"
+                                onclick="togglePasswordVisibility('login-password', this)"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors focus:outline-none cursor-pointer"
+                                aria-label="Toggle password visibility">
+                            <i class="fas fa-eye text-sm" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between">
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" name="remember" class="w-5 h-5 rounded text-[#24B25D]">
-                        <span class="text-sm font-bold text-gray-500">Remember Me</span>
-                    </label>
-                    <a href="<?php echo get_url('forgot-password'); ?>" class="text-sm font-bold text-[#24B25D] hover:underline">Lost Password?</a>
-                </div>
+                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" name="remember" class="w-4 h-4 rounded border-slate-300 text-[#004F42] focus:ring-[#004F42]">
+                    <span class="text-xs font-medium text-slate-600">Keep me signed in for 30 days</span>
+                </label>
 
-                <button type="submit" class="btn-chunky btn-primary w-full py-4 text-lg text-white shadow-xl hover:shadow-2xl hover:-translate-y-1">
-                    Log In <i class="fas fa-arrow-right ml-2 opacity-70"></i>
+                <button type="submit"
+                        class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-[#004F42] hover:bg-[#003b31] text-white text-sm font-semibold transition-colors cursor-pointer">
+                    <span>Sign In</span>
+                    <i class="fas fa-arrow-right text-xs text-[#19DC7E]" aria-hidden="true"></i>
                 </button>
             </form>
 
-            <div class="mt-8 text-center text-gray-500 font-sans">
-                New to the family? <a href="<?php echo get_url('register'); ?>" class="text-black font-bold hover:text-[#24B25D] underline decoration-wavy">Create Account</a>
+            <div class="mt-6 pt-5 border-t border-slate-100 text-center text-xs sm:text-sm text-slate-500">
+                New to Driyum?
+                <a href="<?php echo get_url('register'); ?>" class="font-semibold text-[#004F42] hover:underline ml-1">
+                    Create an account
+                </a>
             </div>
-            
         </div>
-    </div>
+    </main>
 
 </body>
 </html>

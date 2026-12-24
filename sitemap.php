@@ -32,6 +32,21 @@ echo '<?xml version="1.0" encoding="UTF-8"?>';
         <changefreq>monthly</changefreq>
         <priority>0.6</priority>
     </url>
+    <url>
+        <loc><?php echo get_url('privacy-policy'); ?></loc>
+        <changefreq>monthly</changefreq>
+        <priority>0.5</priority>
+    </url>
+    <url>
+        <loc><?php echo get_url('terms-conditions'); ?></loc>
+        <changefreq>monthly</changefreq>
+        <priority>0.5</priority>
+    </url>
+    <url>
+        <loc><?php echo get_url('refund-policy'); ?></loc>
+        <changefreq>monthly</changefreq>
+        <priority>0.5</priority>
+    </url>
 
     <!-- Dynamic Products -->
     <?php

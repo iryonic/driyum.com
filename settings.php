@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $flash = get_flash_message();
-$current_page = 'settings.php';
+$active_user_tab = 'settings';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -54,105 +54,122 @@ $current_page = 'settings.php';
     include 'includes/head.php'; 
     ?>
 </head>
-<body class="bg-[#FFFEDC] font-sans">
+<body class="bg-[#f6f7f5] font-sans text-slate-900">
 
     <?php include 'includes/header.php'; ?>
 
-    <div class="container mx-auto px-6 py-12 min-h-screen">
-        <div class="flex flex-col lg:flex-row gap-8">
+    <main class="container mx-auto px-4 lg:px-8 py-8 lg:py-12 min-h-[75vh]">
+        <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
             
-            <!-- SIDEBAR -->
-            <aside class="w-full lg:w-80 space-y-6">
-                <div class="bg-white rounded-[32px] p-8 shadow-sm border border-gray-100 text-center">
-                    <div class="w-24 h-24 bg-[#24B25D] rounded-full mx-auto mb-6 flex items-center justify-center text-white text-3xl font-bold border-4 border-[#24B25D]/20 shadow-xl">
-                        <?php echo strtoupper(substr($user['name'], 0, 1)); ?>
-                    </div>
-                    <h2 class="text-2xl font-heading font-black text-gray-900"><?php echo htmlspecialchars($user['name']); ?></h2>
-                    <p class="text-gray-400 font-bold uppercase tracking-widest text-[10px] mt-1">Driyum Member</p>
-                </div>
-
-                <div class="bg-white rounded-[32px] p-4 shadow-sm border border-gray-100 space-y-2">
-                    <a href="<?php echo get_url('account'); ?>" class="flex items-center gap-4 px-6 py-4 rounded-2xl text-gray-500 hover:bg-gray-50 hover:text-black font-black transition-all group">
-                        <i class="fas fa-th-large text-gray-300 group-hover:text-[#24B25D] transition-colors w-5"></i> Dashboard
-                    </a>
-                    <a href="<?php echo get_url('settings'); ?>" class="flex items-center gap-4 px-6 py-4 rounded-2xl font-black transition-all group bg-[#24B25D] text-black shadow-lg shadow-green-200">
-                        <i class="fas fa-cog text-black transition-colors w-5"></i> Settings
-                    </a>
-                    <a href="<?php echo get_url('wishlist'); ?>" class="flex items-center gap-4 px-6 py-4 rounded-2xl text-gray-500 hover:bg-gray-50 hover:text-black font-black transition-all group">
-                        <i class="fas fa-heart text-gray-300 group-hover:text-red-500 transition-colors w-5"></i> Wishlist
-                    </a>
-                    <div class="h-px bg-gray-50 my-4 mx-4"></div>
-                    <a href="<?php echo get_url('logout'); ?>" class="flex items-center gap-4 px-6 py-4 rounded-2xl text-red-400 hover:bg-red-50 font-black transition-all group">
-                        <i class="fas fa-sign-out-alt text-red-200 group-hover:text-red-500 transition-colors w-5"></i> Logout
-                    </a>
-                </div>
-            </aside>
+            <?php include 'includes/user_sidebar.php'; ?>
 
             <!-- MAIN CONTENT -->
-            <main class="flex-1 space-y-8">
-                <div class="mb-2">
-                    <h1 class="text-5xl font-heading font-black text-gray-900">Settings <span class="text-[#24B25D]">.</span></h1>
-                    <p class="text-gray-400 font-bold uppercase tracking-widest text-xs mt-2">Manage your account and preferences</p>
+            <div class="flex-1 min-w-0 w-full space-y-6">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-heading font-bold text-slate-900">Account Settings</h1>
+                    <p class="text-xs md:text-sm text-slate-500 mt-1">Manage your profile information and password security</p>
                 </div>
 
-                <?php if($flash): ?>
-                    <div class="bg-green-50 text-green-600 p-4 rounded-2xl border border-green-100 font-bold flex items-center gap-3 anim-up">
-                        <i class="fas fa-check-circle"></i> <?php echo $flash['message']; ?>
+                <?php if ($flash): ?>
+                    <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2.5">
+                        <i class="fas fa-check-circle text-emerald-600 text-sm" aria-hidden="true"></i>
+                        <span><?php echo htmlspecialchars($flash['message']); ?></span>
                     </div>
                 <?php endif; ?>
 
-                <?php if($error): ?>
-                    <div class="bg-red-50 text-red-500 p-4 rounded-2xl border border-red-100 font-bold flex items-center gap-3 anim-up">
-                        <i class="fas fa-exclamation-circle"></i> <?php echo $error; ?>
+                <?php if ($error): ?>
+                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2.5">
+                        <i class="fas fa-exclamation-circle text-rose-600 text-sm" aria-hidden="true"></i>
+                        <span><?php echo htmlspecialchars($error); ?></span>
                     </div>
                 <?php endif; ?>
 
-                <div class="grid lg:grid-cols-2 gap-8 anim-up">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <!-- PROFILE FORM -->
-                    <div class="bg-white rounded-[40px] p-10 border border-gray-100 shadow-sm transition-all hover:shadow-xl">
-                        <h3 class="text-2xl font-heading font-black text-gray-900 mb-8 border-b border-gray-50 pb-4">Personal Info</h3>
-                        <form method="POST" class="space-y-6">
+                    <section class="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-2xs">
+                        <div class="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-[#004F42] flex items-center justify-center border border-emerald-100">
+                                <i class="fas fa-user text-xs" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-heading font-bold text-slate-900">Personal Info</h3>
+                                <p class="text-xs text-slate-500">Name displayed on orders and invoices</p>
+                            </div>
+                        </div>
+
+                        <form method="POST" class="space-y-4">
                             <input type="hidden" name="action" value="update_profile">
                             <div>
-                                <label class="block text-gray-400 font-black uppercase tracking-widest text-[10px] mb-3">Full Name</label>
-                                <input type="text" name="name" value="<?php echo htmlspecialchars($user['name']); ?>" required class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full">
+                                <label for="settings-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name</label>
+                                <input id="settings-name" type="text" name="name" value="<?php echo htmlspecialchars($user['name']); ?>" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-900 focus:bg-white focus:border-[#004F42] focus:outline-none transition-colors">
                             </div>
                             <div>
-                                <label class="block text-gray-400 font-black uppercase tracking-widest text-[10px] mb-3">Email Address (Read Only)</label>
-                                <input type="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled class="input-chunky bg-gray-100 border-transparent w-full opacity-60">
+                                <label for="settings-email" class="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+                                <input id="settings-email" type="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm text-slate-500 cursor-not-allowed">
+                                <p class="text-[11px] text-slate-400 mt-1">Email address cannot be changed directly.</p>
                             </div>
-                            <button type="submit" class="btn-chunky btn-primary px-8 py-3.5 shadow-xl hover:-translate-y-1 transition-all">Save Profile</button>
+                            <div class="pt-2">
+                                <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#004F42] hover:bg-[#003a31] text-white text-sm font-semibold transition-colors cursor-pointer">
+                                    Save Profile
+                                </button>
+                            </div>
                         </form>
-                    </div>
+                    </section>
 
                     <!-- PASSWORD FORM -->
-                    <div class="bg-white rounded-[40px] p-10 border border-gray-100 shadow-sm transition-all hover:shadow-xl">
-                        <h3 class="text-2xl font-heading font-black text-gray-900 mb-8 border-b border-gray-50 pb-4">Security</h3>
-                        <form method="POST" class="space-y-6">
+                    <section class="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-2xs">
+                        <div class="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
+                            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200/70">
+                                <i class="fas fa-lock text-xs" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-heading font-bold text-slate-900">Change Password</h3>
+                                <p class="text-xs text-slate-500">Keep your account protected</p>
+                            </div>
+                        </div>
+
+                        <form method="POST" class="space-y-4">
                             <input type="hidden" name="action" value="change_password">
                             <div>
-                                <label class="block text-gray-400 font-black uppercase tracking-widest text-[10px] mb-3">Current Password</label>
-                                <input type="password" name="current_password" required placeholder="••••••••" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full">
+                                <label for="settings-curr-pw" class="block text-xs font-semibold text-slate-700 mb-1.5">Current Password</label>
+                                <div class="relative">
+                                    <input id="settings-curr-pw" type="password" name="current_password" required placeholder="Enter current password" class="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-900 focus:bg-white focus:border-[#004F42] focus:outline-none transition-colors">
+                                    <button type="button" onclick="togglePasswordVisibility('settings-curr-pw', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1" aria-label="Toggle password visibility">
+                                        <i class="fas fa-eye text-xs" aria-hidden="true"></i>
+                                    </button>
+                                </div>
                             </div>
                             <div>
-                                <label class="block text-gray-400 font-black uppercase tracking-widest text-[10px] mb-3">New Password</label>
-                                <input type="password" name="new_password" required placeholder="••••••••" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full">
+                                <label for="settings-new-pw" class="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
+                                <div class="relative">
+                                    <input id="settings-new-pw" type="password" name="new_password" required placeholder="Enter new password" class="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-900 focus:bg-white focus:border-[#004F42] focus:outline-none transition-colors">
+                                    <button type="button" onclick="togglePasswordVisibility('settings-new-pw', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1" aria-label="Toggle password visibility">
+                                        <i class="fas fa-eye text-xs" aria-hidden="true"></i>
+                                    </button>
+                                </div>
                             </div>
                             <div>
-                                <label class="block text-gray-400 font-black uppercase tracking-widest text-[10px] mb-3">Confirm New Password</label>
-                                <input type="password" name="confirm_password" required placeholder="••••••••" class="input-chunky bg-gray-50 border-transparent focus:bg-white w-full">
+                                <label for="settings-conf-pw" class="block text-xs font-semibold text-slate-700 mb-1.5">Confirm New Password</label>
+                                <div class="relative">
+                                    <input id="settings-conf-pw" type="password" name="confirm_password" required placeholder="Re-enter new password" class="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-900 focus:bg-white focus:border-[#004F42] focus:outline-none transition-colors">
+                                    <button type="button" onclick="togglePasswordVisibility('settings-conf-pw', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1" aria-label="Toggle password visibility">
+                                        <i class="fas fa-eye text-xs" aria-hidden="true"></i>
+                                    </button>
+                                </div>
                             </div>
-                            <button type="submit" class="btn-chunky bg-black text-white px-8 py-3.5 shadow-xl hover:bg-[#24B25D] hover:text-black transition-all">Update Password</button>
+                            <div class="pt-2">
+                                <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-[#004F42] text-white text-sm font-semibold transition-colors cursor-pointer">
+                                    Update Password
+                                </button>
+                            </div>
                         </form>
-                    </div>
+                    </section>
                 </div>
-            </main>
+            </div>
 
         </div>
-    </div>
+    </main>
 
     <?php include 'includes/footer.php'; ?>
 </body>
 </html>
-
-
