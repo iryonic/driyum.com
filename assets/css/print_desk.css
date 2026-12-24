@@ -529,7 +529,8 @@ body.desk-body {
         box-shadow: 0 -6px 24px rgba(17, 24, 39, 0.08);
     }
     .desk-actions-row {
-        ]
+        flex-direction: row;
+        flex-wrap: nowrap;
         align-items: center;
         gap: 8px;
     }
