@@ -596,10 +596,43 @@ async function applyBulkDelete() {
 
 function applyBulkShipments() {
     const tracked = getTracked();
-    if (tracked.size === 0 && !isAllSelectedAcrossPages) return alert('Select at least one order');
-    const ids = Array.from(tracked).join(',');
-    window.open(`generate_batch_shipments.php?ids=${ids}`, '_blank');
+    if (tracked.size === 0 && !isAllSelectedAcrossPages) {
+        if (typeof window.showAlert === 'function') window.showAlert('Please select at least one order.', { type: 'warning' });
+        else alert('Select at least one order');
+        return;
+    }
+
+    const params = new URLSearchParams();
+    if (isAllSelectedAcrossPages) {
+        params.append('all', '1');
+        if (FILTERS.q) params.append('q', FILTERS.q);
+        if (FILTERS.status_filter) params.append('status_filter', FILTERS.status_filter);
+        if (FILTERS.user_id) params.append('user_id', FILTERS.user_id);
+    } else {
+        params.append('ids', Array.from(tracked).join(','));
+    }
+
+    const url = `generate_batch_shipments.php?${params.toString()}`;
+    const isWebView = /\bwv\b|FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|TikTok|Snapchat|BytedanceWebview/i.test(navigator.userAgent || '');
+    if (isWebView) {
+        window.location.href = url;
+        return;
+    }
+
+    const win = window.open(url, '_blank');
+    if (!win || win.closed || typeof win.closed === 'undefined') {
+        window.location.href = url;
+    }
 }
+
+// In restricted in-app WebViews, target="_blank" links can be silently blocked
+(function () {
+    const isWebView = /\bwv\b|FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|TikTok|Snapchat|BytedanceWebview/i.test(navigator.userAgent || '');
+    if (!isWebView) return;
+    document.querySelectorAll('a[href*="invoice.php"], a[href*="generate_label.php"]').forEach(link => {
+        link.removeAttribute('target');
+    });
+})();
 
 async function performBulkAction(action, extraParams = {}) {
     const tracked = getTracked();
