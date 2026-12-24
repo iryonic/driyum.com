@@ -43,6 +43,7 @@ $page_meta = [
     'hero_slides.php' => ['title' => 'Hero Slides', 'group' => 'Storefront', 'icon' => 'fas fa-images'],
     'reels.php' => ['title' => 'Reels & Shorts', 'group' => 'Storefront', 'icon' => 'fas fa-play-circle'],
     'manage_home.php' => ['title' => 'Homepage Content', 'group' => 'Storefront', 'icon' => 'fas fa-store'],
+    'homepage_sorting.php' => ['title' => 'Homepage Layout Order', 'group' => 'Storefront', 'icon' => 'fas fa-layer-group'],
     'manage_partners.php' => ['title' => 'Retail Partners', 'group' => 'Storefront', 'icon' => 'fas fa-map-marker-alt'],
     'manage_pages.php' => ['title' => 'Pages & CMS', 'group' => 'Storefront', 'icon' => 'fas fa-file-alt'],
     'manage_contact.php' => ['title' => 'Contact Messages ', 'group' => 'Storefront', 'icon' => 'fas fa-inbox'],
@@ -412,7 +413,11 @@ $active_meta = $page_meta[$curr_page] ?? ['title' => 'Administration', 'group' =
                     </a>
                     <a href="manage_home.php" class="admin-nav-item group <?php echo $curr_page == 'manage_home.php' ? 'active' : ''; ?>">
                         <span class="nav-icon-box"><i class="fas fa-home"></i></span>
-                        <span class="flex-1">Homepage Sections</span>
+                        <span class="flex-1">Homepage Content</span>
+                    </a>
+                    <a href="homepage_sorting.php" class="admin-nav-item group <?php echo $curr_page == 'homepage_sorting.php' ? 'active' : ''; ?>">
+                        <span class="nav-icon-box"><i class="fas fa-layer-group"></i></span>
+                        <span class="flex-1">Homepage Layout</span>
                     </a>
                     <a href="manage_partners.php" class="admin-nav-item group <?php echo $curr_page == 'manage_partners.php' ? 'active' : ''; ?>">
                         <span class="nav-icon-box"><i class="fas fa-handshake"></i></span>

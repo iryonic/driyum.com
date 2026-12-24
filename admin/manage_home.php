@@ -354,7 +354,10 @@ $icon_lib = get_trust_badge_icon_library();
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Homepage Content</h1>
             <p class="text-sm text-slate-500 mt-0.5">Manage quality trust badges, promotional sales, announcement marquee, and video media.</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="homepage_sorting.php" class="btn-admin btn-admin-secondary text-xs">
+                <i class="fas fa-layer-group text-emerald-700"></i> Section Order
+            </a>
             <a href="../index.php" target="_blank" class="btn-admin btn-admin-secondary text-xs">
                 <i class="fas fa-external-link-alt text-slate-400"></i> View Storefront
             </a>
