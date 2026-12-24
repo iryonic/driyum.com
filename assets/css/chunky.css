@@ -366,33 +366,9 @@ h6 {
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
 }
 
-input#header-search-input.search-input-premium {
-  background-color: transparent !important;
-  background: transparent !important;
-  background-image: none !important;
-  border: none !important;
-  border-bottom: 2px solid rgba(255, 255, 255, 0.4) !important;
-  border-radius: 0 !important;
-  color: white !important;
-  font-weight: 700;
-  font-family: var(--font-heading);
-  padding: 1rem 0 !important;
-  transition: all 0.3s ease;
-  box-shadow: none !important;
-  width: 100%;
-  outline: none !important;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-input#header-search-input.search-input-premium::placeholder {
-  color: rgba(255, 255, 255, 0.2) !important;
-}
-
-input#header-search-input.search-input-premium:focus {
-  outline: none !important;
-  border-color: var(--color-primary) !important;
-  box-shadow: 0 10px 30px -10px rgba(25, 220, 126, 0.3) !important;
+/* Search Modal Transition State */
+#search-modal {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
 }
 
 /* Cart Specifics */

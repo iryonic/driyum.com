@@ -621,42 +621,192 @@
         </div>
     </aside>
 
+<?php
+$search_popular = [];
+try {
+    $search_popular = fetch_all(
+        "SELECT p.id, p.name, p.slug, p.price, p.original_price, p.stock, p.discount_percentage, p.image, c.name AS category_name
+         FROM products p
+         LEFT JOIN categories c ON p.category_id = c.id
+         WHERE p.is_active = 1 AND p.stock > 0
+         ORDER BY p.is_featured DESC, p.created_at DESC
+         LIMIT 4"
+    );
+} catch (Throwable $e) {
+    $search_popular = [];
+}
+$trending_queries = [
+    ['label' => 'Apple Chips', 'query' => 'apple'],
+    ['label' => 'Walnuts', 'query' => 'walnut'],
+    ['label' => 'Apricots', 'query' => 'apricot'],
+    ['label' => 'Combos', 'query' => 'combo'],
+    ['label' => 'Gift Packs', 'query' => 'gift'],
+];
+?>
 <!-- SEARCH MODAL -->
-<!-- SEARCH MODAL (PREMIUM) -->
-<!-- SEARCH MODAL (PREMIUM) -->
-<div id="search-modal-overlay" onclick="toggleSearch()" class="fixed inset-0 bg-black/90 z-[2000] hidden opacity-0 transition-opacity duration-300 flex flex-col items-center justify-start p-4 pt-20 md:p-6 backdrop-blur-md">
-    <div id="search-modal" onclick="event.stopPropagation()" class="w-full max-w-5xl relative transform -translate-y-12 transition-transform duration-500 flex flex-col max-h-full">
-        
-        <button onclick="toggleSearch()" class="absolute -top-16 right-0 md:-top-20 md:right-0 w-10 h-10 md:w-14 md:h-14 flex items-center justify-center rounded-full bg-white/10 text-white text-lg md:text-xl hover:bg-white hover:text-black hover:rotate-90 transition-all duration-300 z-50" aria-label="Close Search"><i class="fas fa-times"></i></button>
-        
-        <div class="text-center mb-4 md:mb-8 shrink-0">
-            <span class="inline-block px-3 py-1 md:px-4 md:py-1 rounded-full border border-[#19DC7E]/30 text-[#19DC7E] text-xs md:text-[10px] font-black uppercase tracking-[0.3em] bg-[#19DC7E]/5 mb-2 md:mb-4">Search The Store</span>
+<div id="search-modal-overlay"
+     onclick="toggleSearch()"
+     class="fixed inset-0 bg-slate-900/55 z-[2000] hidden opacity-0 transition-opacity duration-200 flex items-start justify-center p-3 pt-4 sm:p-6 sm:pt-14 md:pt-20 backdrop-blur-sm">
+    <div id="search-modal"
+         role="dialog"
+         aria-modal="true"
+         aria-label="Search store"
+         onclick="event.stopPropagation()"
+         style="transform: translateY(-12px) scale(0.98);"
+         class="w-full max-w-3xl bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-2xl flex flex-col max-h-[88vh] sm:max-h-[82vh] overflow-hidden">
+
+        <!-- Modal Header -->
+        <div class="bg-[#004F42] px-4 py-3 sm:px-6 sm:py-3.5 text-white flex items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-white/10 border border-white/15 text-[#19DC7E] flex items-center justify-center shrink-0">
+                    <i class="fas fa-magnifying-glass text-xs" aria-hidden="true"></i>
+                </span>
+                <span class="font-heading font-bold text-sm sm:text-base">Search Driyum</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <kbd class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-mono text-emerald-100">ESC</kbd>
+                <button type="button"
+                        onclick="toggleSearch()"
+                        aria-label="Close Search"
+                        class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                    <i class="fas fa-times text-xs" aria-hidden="true"></i>
+                </button>
+            </div>
         </div>
 
-        <form action="<?php echo get_url('shop'); ?>" method="GET" class="relative group mb-8 md:mb-12 shrink-0">
-            <input type="text" name="q" id="header-search-input" placeholder="Craving?" class="search-input-premium w-full text-center placeholder-white/20 focus:placeholder-white/5 text-4xl md:text-7xl h-auto leading-tight">
-            <button type="submit" class="absolute right-0 top-1/2 -translate-y-1/2 text-2xl md:text-4xl text-white/30 group-focus-within:text-[#19DC7E] transition-all hover:scale-110"><i class="fas fa-arrow-right"></i></button>
-        </form>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-start overflow-hidden flex-1 min-h-0">
-            <!-- Quick Links -->
-            <div class="hidden md:block">
-                 <span class="text-[10px] font-black uppercase tracking-[0.3em] text-white/40 mb-6 block">Trending Now</span>
-                 <div class="flex flex-wrap gap-3">
-                    <a href="<?php echo get_url('shop?q=apple'); ?>" class="px-6 py-2.5 rounded-[16px] bg-white/5 border border-white/10 text-white font-bold hover:bg-[#19DC7E] hover:text-black hover:border-transparent transition-all hover:-translate-y-1">🍎 Apple Chips</a>
-                    <a href="<?php echo get_url('shop?q=walnut'); ?>" class="px-6 py-2.5 rounded-[16px] bg-white/5 border border-white/10 text-white font-bold hover:bg-[#19DC7E] hover:text-black hover:border-transparent transition-all hover:-translate-y-1">🌰 Walnuts</a>
-                    <a href="<?php echo get_url('shop?q=apricot'); ?>" class="px-6 py-2.5 rounded-[16px] bg-white/5 border border-white/10 text-white font-bold hover:bg-[#19DC7E] hover:text-black hover:border-transparent transition-all hover:-translate-y-1">🍑 Apricots</a>
-                    <a href="<?php echo get_url('shop?q=gift'); ?>" class="px-6 py-2.5 rounded-[16px] bg-white/5 border border-white/10 text-white font-bold hover:bg-[#19DC7E] hover:text-black hover:border-transparent transition-all hover:-translate-y-1">🎁 Gifts</a>
+        <!-- Search Input Form -->
+        <div class="p-3.5 sm:p-5 bg-white border-b border-slate-100 shrink-0">
+            <form action="<?php echo get_url('shop'); ?>" method="GET" class="flex items-center gap-2.5">
+                <div class="relative flex-1 min-w-0">
+                    <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                        <i id="search-icon-idle" class="fas fa-search text-sm" aria-hidden="true"></i>
+                        <i id="search-loading-spinner" class="fas fa-spinner fa-spin text-sm text-[#004F42] hidden" aria-hidden="true"></i>
+                    </span>
+                    <input type="text"
+                           name="q"
+                           id="header-search-input"
+                           autocomplete="off"
+                           placeholder="Search apples, walnuts, hokh suin, combos..."
+                           class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl pl-10 pr-10 py-3 text-sm sm:text-base font-semibold text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                    <button type="button"
+                            id="search-clear-btn"
+                            onclick="clearModalSearch()"
+                            aria-label="Clear search query"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 items-center justify-center transition-colors cursor-pointer">
+                        <i class="fas fa-times text-xs" aria-hidden="true"></i>
+                    </button>
                 </div>
+                <button type="submit"
+                        aria-label="Submit search"
+                        class="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-xl bg-[#004F42] hover:bg-[#003b31] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0">
+                    <span class="hidden sm:inline">Search</span>
+                    <i class="fas fa-arrow-right text-xs text-[#19DC7E]" aria-hidden="true"></i>
+                </button>
+            </form>
+        </div>
+
+        <!-- Scrollable Body: Initial Discovery & Live Results -->
+        <div class="flex-1 overflow-y-auto bg-[#f6f7f5] p-4 sm:p-6 space-y-6">
+
+            <!-- Default Discovery State (visible when query < 2 chars) -->
+            <div id="search-initial-state" class="space-y-6">
+                <!-- Popular Searches -->
+                <div>
+                    <div class="text-xs font-semibold text-slate-500 mb-2.5">Popular searches</div>
+                    <div class="flex flex-wrap gap-2">
+                        <?php foreach ($trending_queries as $tq): ?>
+                            <button type="button"
+                                    onclick="quickSearch('<?php echo htmlspecialchars($tq['query'], ENT_QUOTES, 'UTF-8'); ?>')"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#004F42] text-slate-700 hover:text-white border border-slate-200/80 hover:border-[#004F42] text-xs font-semibold transition-colors cursor-pointer">
+                                <i class="fas fa-magnifying-glass text-[10px] opacity-60" aria-hidden="true"></i>
+                                <span><?php echo htmlspecialchars($tq['label']); ?></span>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <!-- Browse Categories -->
+                <?php if (!empty($all_header_cats)): ?>
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="text-xs font-semibold text-slate-500">Browse categories</span>
+                            <a href="<?php echo get_url('shop'); ?>" class="text-xs font-semibold text-[#004F42] hover:underline">
+                                View full store
+                            </a>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                            <?php foreach ($all_header_cats as $cat): ?>
+                                <a href="<?php echo get_url('category/' . $cat['slug']); ?>"
+                                   class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200/80 hover:border-[#004F42] hover:bg-emerald-50/40 transition-colors">
+                                    <span class="text-xs sm:text-sm font-semibold text-slate-800 truncate">
+                                        <?php echo htmlspecialchars($cat['name']); ?>
+                                    </span>
+                                    <?php if (isset($cat['product_count'])): ?>
+                                        <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums shrink-0">
+                                            <?php echo (int)$cat['product_count']; ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <!-- Featured In-Stock Picks -->
+                <?php if (!empty($search_popular)): ?>
+                    <div>
+                        <div class="text-xs font-semibold text-slate-500 mb-2.5">Featured picks</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <?php foreach ($search_popular as $sp):
+                                $sp_img = ltrim((string)$sp['image'], './');
+                                if (strpos($sp_img, 'assets/') !== 0) {
+                                    $sp_img = 'assets/images/products/' . $sp_img;
+                                }
+                                $sp_price = (float)$sp['price'];
+                                $sp_orig = (float)($sp['original_price'] ?? 0);
+                            ?>
+                                <a href="<?php echo htmlspecialchars(get_url('product/' . $sp['slug'])); ?>"
+                                   class="flex items-center gap-3.5 p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-[#004F42] transition-colors group">
+                                    <div class="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200/70 p-1 shrink-0 overflow-hidden">
+                                        <img src="<?php echo htmlspecialchars(get_url($sp_img)); ?>"
+                                             alt="<?php echo htmlspecialchars($sp['name']); ?>"
+                                             loading="lazy"
+                                             class="w-full h-full object-contain">
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <?php if (!empty($sp['category_name'])): ?>
+                                            <div class="text-[11px] font-medium text-slate-400 truncate">
+                                                <?php echo htmlspecialchars($sp['category_name']); ?>
+                                            </div>
+                                        <?php endif; ?>
+                                        <div class="font-heading font-bold text-sm text-slate-900 group-hover:text-[#004F42] transition-colors truncate">
+                                            <?php echo htmlspecialchars($sp['name']); ?>
+                                        </div>
+                                        <div class="flex items-baseline gap-2 mt-0.5 tabular-nums">
+                                            <span class="text-sm font-bold text-[#004F42]">₹<?php echo number_format($sp_price); ?></span>
+                                            <?php if ($sp_orig > $sp_price): ?>
+                                                <span class="text-xs text-slate-400 line-through">₹<?php echo number_format($sp_orig); ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                    <i class="fas fa-chevron-right text-[10px] text-slate-300 group-hover:text-[#004F42] shrink-0" aria-hidden="true"></i>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
             </div>
 
-            <!-- Dynamic Results -->
-            <div class="h-full flex flex-col">
-                 <span class="text-xs md:text-[10px] font-black uppercase tracking-[0.3em] text-white/40 mb-4 md:mb-6 block shrink-0">Results</span>
-                 <div id="search-results" class="overflow-y-auto hide-scrollbar space-y-3 pr-2 flex-1 pb-10">
-                     <!-- Populated by JS -->
-                 </div>
+            <!-- Live Search Results Container -->
+            <div id="search-results" class="hidden space-y-3">
+                <!-- Populated dynamically by chunky.js -->
             </div>
+        </div>
+
+        <!-- Subtle Keyboard Footer -->
+        <div class="hidden sm:flex items-center justify-between px-6 py-2.5 bg-white border-t border-slate-100 text-[11px] text-slate-400 shrink-0">
+            <span>Press <kbd class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]">Enter</kbd> to see all results in shop</span>
+            <span><kbd class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]">/</kbd> to focus &bull; <kbd class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]">Esc</kbd> to close</span>
         </div>
     </div>
 </div>
@@ -732,22 +882,21 @@
             const overlay = document.getElementById('search-modal-overlay');
             const modal = document.getElementById('search-modal');
             const input = document.getElementById('header-search-input');
-            
+
             if (!overlay || !modal) return;
-            
+
             const isHidden = overlay.classList.contains('hidden');
             if (isHidden) {
                 overlay.classList.remove('hidden');
-                // Force reflow
-                void overlay.offsetWidth; 
+                void overlay.offsetWidth;
                 overlay.style.opacity = '1';
-                modal.style.transform = 'translateY(0)';
+                modal.style.transform = 'translateY(0) scale(1)';
                 document.body.style.overflow = 'hidden';
-                if(input) setTimeout(() => input.focus(), 100);
+                if (input) setTimeout(() => { input.focus(); input.select(); }, 90);
             } else {
                 overlay.style.opacity = '0';
-                modal.style.transform = 'translateY(-3rem)';
-                setTimeout(() => overlay.classList.add('hidden'), 300);
+                modal.style.transform = 'translateY(-12px) scale(0.98)';
+                setTimeout(() => overlay.classList.add('hidden'), 220);
                 document.body.style.overflow = '';
             }
         };

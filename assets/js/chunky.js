@@ -65,62 +65,202 @@ window.validatePassword = function (val) {
 };
 
 /* --- SEARCH LOGIC --- */
+let searchAbortController = null;
+let searchDebounceTimer = null;
+
+function escapeSearchHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function resolveSearchImage(imagePath) {
+    const clean = String(imagePath || '').replace(/^\.\//, '');
+    if (!clean) return '';
+    if (/^https?:\/\//i.test(clean)) return clean;
+    if (clean.startsWith('assets/')) return `${BASE_URL}${clean}`;
+    return `${BASE_URL}assets/images/products/${clean}`;
+}
+
+function setSearchLoading(isLoading) {
+    const idleIcon = document.getElementById('search-icon-idle');
+    const spinner = document.getElementById('search-loading-spinner');
+    if (idleIcon) idleIcon.classList.toggle('hidden', isLoading);
+    if (spinner) spinner.classList.toggle('hidden', !isLoading);
+}
+
+function syncSearchClearButton(val) {
+    const clearBtn = document.getElementById('search-clear-btn');
+    if (!clearBtn) return;
+    if (val && val.length > 0) {
+        clearBtn.classList.remove('hidden');
+        clearBtn.classList.add('inline-flex');
+    } else {
+        clearBtn.classList.add('hidden');
+        clearBtn.classList.remove('inline-flex');
+    }
+}
+
+function showInitialSearchState() {
+    const initial = document.getElementById('search-initial-state');
+    const resultsContainer = document.getElementById('search-results');
+    if (initial) initial.classList.remove('hidden');
+    if (resultsContainer) {
+        resultsContainer.classList.add('hidden');
+        resultsContainer.innerHTML = '';
+    }
+    setSearchLoading(false);
+}
+
+async function performModalSearch(query) {
+    const resultsContainer = document.getElementById('search-results');
+    const initial = document.getElementById('search-initial-state');
+    if (!resultsContainer) return;
+
+    if (searchAbortController) searchAbortController.abort();
+    searchAbortController = new AbortController();
+
+    setSearchLoading(true);
+    try {
+        const response = await fetch(`${BASE_URL}api/search.php?q=${encodeURIComponent(query)}`, {
+            signal: searchAbortController.signal
+        });
+        const data = await response.json();
+        if (initial) initial.classList.add('hidden');
+        resultsContainer.classList.remove('hidden');
+        renderSearchResults(data.results || [], resultsContainer, query, data.total || 0);
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        console.error('Search failed', err);
+    } finally {
+        setSearchLoading(false);
+    }
+}
+
+window.quickSearch = function (term) {
+    const input = document.getElementById('header-search-input');
+    if (!input) return;
+    input.value = term;
+    syncSearchClearButton(term);
+    clearTimeout(searchDebounceTimer);
+    input.focus();
+    performModalSearch(term);
+};
+
+window.clearModalSearch = function () {
+    const input = document.getElementById('header-search-input');
+    clearTimeout(searchDebounceTimer);
+    if (searchAbortController) searchAbortController.abort();
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+    syncSearchClearButton('');
+    showInitialSearchState();
+};
+
 function initSearch() {
     const input = document.getElementById('header-search-input');
     const resultsContainer = document.getElementById('search-results');
     if (!input || !resultsContainer) return;
 
-    let debounceTimer;
     input.addEventListener('input', (e) => {
-        const query = e.target.value.trim();
-        clearTimeout(debounceTimer);
+        const raw = e.target.value;
+        const query = raw.trim();
+        syncSearchClearButton(raw);
+        clearTimeout(searchDebounceTimer);
 
         if (query.length < 2) {
-            resultsContainer.innerHTML = '';
+            if (searchAbortController) searchAbortController.abort();
+            showInitialSearchState();
             return;
         }
 
-        debounceTimer = setTimeout(async () => {
-            try {
-                const response = await fetch(`${BASE_URL}api/search.php?q=${encodeURIComponent(query)}`);
-                const data = await response.json();
-                renderSearchResults(data.results || [], resultsContainer);
-            } catch (err) {
-                console.error('Search failed', err);
-            }
-        }, 300);
+        searchDebounceTimer = setTimeout(() => {
+            performModalSearch(query);
+        }, 250);
     });
 }
 
-function renderSearchResults(results, container) {
+function renderSearchResults(results, container, query = '', total = 0) {
     if (!container) return;
-    if (results.length === 0) {
-        container.innerHTML = '<p class="text-white/40 text-sm italic py-4">No snacks found for that craving...</p>';
+    const safeQuery = escapeSearchHtml(query);
+    const shopSearchUrl = `${BASE_URL}shop?q=${encodeURIComponent(query)}`;
+
+    if (!results || results.length === 0) {
+        container.innerHTML = `
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-8 text-center space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200/70 text-slate-400 flex items-center justify-center mx-auto">
+                    <i class="fas fa-magnifying-glass text-base" aria-hidden="true"></i>
+                </div>
+                <div class="font-heading font-bold text-base text-slate-900">No matches for "${safeQuery}"</div>
+                <p class="text-xs text-slate-500 max-w-xs mx-auto">Try searching for apple chips, walnuts, apricots, hokh suin, or combos.</p>
+                <div class="pt-1 flex flex-wrap justify-center gap-2">
+                    <button type="button" onclick="quickSearch('apple')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-[#004F42] text-slate-700 hover:text-white text-xs font-semibold transition-colors cursor-pointer">Apple</button>
+                    <button type="button" onclick="quickSearch('walnut')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-[#004F42] text-slate-700 hover:text-white text-xs font-semibold transition-colors cursor-pointer">Walnuts</button>
+                    <button type="button" onclick="clearModalSearch()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-slate-300 text-slate-600 text-xs font-semibold transition-colors cursor-pointer">Reset search</button>
+                </div>
+            </div>`;
         return;
     }
 
-    container.innerHTML = `<div class="grid gap-3">` + results.map(product => `
-        <a href="${BASE_URL}product/${product.slug}" class="flex items-center gap-6 p-4 rounded-[20px] bg-white/5 border border-white/10 hover:bg-white/20 hover:scale-[1.02] transition-all duration-300 group relative overflow-hidden">
-            <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent skew-x-12 translate-x-[-200%] group-hover:animate-shine"></div>
-            
-            <div class="w-20 h-20 bg-white rounded-2xl p-2 flex-shrink-0 shadow-lg group-hover:rotate-6 transition-transform duration-500">
-                <img src="${BASE_URL}${product.image}" class="w-full h-full object-contain" 
-                     onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Crect fill=%22%23f3f4f6%22 width=%22100%22 height=%22100%22/%3E%3C/svg%3E'">
-            </div>
-            
-            <div class="flex-1 min-w-0">
-                <h4 class="text-white font-heading font-bold text-xl truncate group-hover:text-[#24B25D] transition-colors">${product.name}</h4>
-                <div class="flex items-center gap-2 mt-1">
-                    <span class="text-[#24B25D] font-black text-lg">₹ ${product.price}</span>
-                    <span class="text-white/40 text-xs uppercase font-bold tracking-widest hidden sm:inline-block">View Product</span>
+    const totalCount = Math.max(Number(total) || results.length, results.length);
+    const cardsHtml = results.map(product => {
+        const name = escapeSearchHtml(product.name);
+        const category = escapeSearchHtml(product.category_name || '');
+        const slug = encodeURIComponent(product.slug || '');
+        const price = Number(product.price || 0);
+        const origPrice = Number(product.original_price || 0);
+        const stock = Number(product.stock ?? 1);
+        const discount = Number(product.discount_percentage || 0);
+        const imgUrl = escapeSearchHtml(resolveSearchImage(product.image));
+        const fallbackSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect fill='%23f1f5f9' width='80' height='80'/%3E%3C/svg%3E";
+
+        return `
+            <a href="${BASE_URL}product/${slug}"
+               class="flex items-center gap-3.5 p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-[#004F42] transition-colors group">
+                <div class="w-16 h-16 bg-slate-50 rounded-xl border border-slate-200/70 p-1.5 shrink-0 overflow-hidden">
+                    <img src="${imgUrl || fallbackSvg}"
+                         alt="${name}"
+                         loading="lazy"
+                         class="w-full h-full object-contain"
+                         onerror="this.onerror=null;this.src='${fallbackSvg}'">
                 </div>
-            </div>
-            
-            <div class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white group-hover:bg-[#24B25D] group-hover:text-black transition-all">
-                <i class="fas fa-arrow-right -rotate-45 group-hover:rotate-0 transition-transform duration-300"></i>
-            </div>
-        </a>
-    `).join('') + `</div>`;
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 mb-0.5">
+                        ${category ? `<span class="text-[11px] font-medium text-slate-400 truncate">${category}</span>` : ''}
+                        ${stock <= 0 ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold shrink-0">Sold out</span>` : ''}
+                    </div>
+                    <h4 class="font-heading font-bold text-sm text-slate-900 group-hover:text-[#004F42] transition-colors truncate">${name}</h4>
+                    <div class="flex items-baseline gap-2 mt-1 tabular-nums">
+                        <span class="text-sm font-bold text-[#004F42]">₹${price.toLocaleString('en-IN')}</span>
+                        ${origPrice > price ? `<span class="text-xs text-slate-400 line-through">₹${origPrice.toLocaleString('en-IN')}</span>` : ''}
+                        ${discount > 0 ? `<span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">${discount}% off</span>` : ''}
+                    </div>
+                </div>
+                <span class="w-8 h-8 rounded-xl bg-slate-50 group-hover:bg-[#004F42] text-slate-400 group-hover:text-[#19DC7E] flex items-center justify-center transition-colors shrink-0">
+                    <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+                </span>
+            </a>
+        `;
+    }).join('');
+
+    container.innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-semibold text-slate-500 tabular-nums">
+                Showing ${results.length}${totalCount > results.length ? ` of ${totalCount}` : ''} matches for "${safeQuery}"
+            </span>
+            <a href="${shopSearchUrl}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#004F42] hover:underline shrink-0">
+                <span>View all in Shop</span>
+                <i class="fas fa-arrow-right text-[10px]" aria-hidden="true"></i>
+            </a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${cardsHtml}
+        </div>`;
 }
 
 /* --- UI CONTROLLERS --- */
@@ -160,16 +300,20 @@ window.toggleSearch = function () {
     const isHidden = overlay.classList.contains('hidden');
     if (isHidden) {
         overlay.classList.remove('hidden');
-        setTimeout(() => {
-            overlay.style.opacity = '1';
-            modal.style.transform = 'translateY(0)';
-            if (input) input.focus();
-        }, 10);
+        void overlay.offsetWidth;
+        overlay.style.opacity = '1';
+        modal.style.transform = 'translateY(0) scale(1)';
         document.body.style.overflow = 'hidden';
+        if (input) {
+            setTimeout(() => {
+                input.focus();
+                input.select();
+            }, 90);
+        }
     } else {
         overlay.style.opacity = '0';
-        modal.style.transform = 'translateY(-3rem)';
-        setTimeout(() => overlay.classList.add('hidden'), 300);
+        modal.style.transform = 'translateY(-12px) scale(0.98)';
+        setTimeout(() => overlay.classList.add('hidden'), 220);
         document.body.style.overflow = '';
     }
 };
@@ -597,6 +741,19 @@ document.addEventListener('keydown', (e) => {
             if (overlay && !overlay.classList.contains('hidden')) toggleSearch();
         }
         if (typeof closeCartSidebar === 'function') closeCartSidebar();
+        return;
+    }
+
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable);
+        if (!isEditable && typeof toggleSearch === 'function') {
+            const overlay = document.getElementById('search-modal-overlay');
+            if (overlay && overlay.classList.contains('hidden')) {
+                e.preventDefault();
+                toggleSearch();
+            }
+        }
     }
 });
 
