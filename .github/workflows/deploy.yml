@@ -51,6 +51,7 @@ jobs:
             **/vendor/**
             **/.env
             **/.env.*
+            config/database.php
             **/.DS_Store
             **/Thumbs.db
             assets/images/uploads/**
