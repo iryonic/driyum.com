@@ -373,7 +373,7 @@ require_once 'includes/header.php';
                 <button type="button" onclick="submitBulkDelete()" class="bulk-btn bulk-btn-danger">
                     <i class="fas fa-trash-alt mr-1"></i> Delete Selected
                 </button>
-                <button type="button" onclick="document.querySelectorAll('.row-checkbox').forEach(cb => { cb.checked = false; }); updateBulkBar();" class="text-slate-400 hover:text-slate-700 p-1 text-xs" title="Clear selection">
+                <button type="button" onclick="clearBulkSelection()" class="text-slate-400 hover:text-slate-700 p-1 text-xs" title="Clear selection">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -509,13 +509,9 @@ require_once 'includes/header.php';
                                         <button type="button" onclick="openEditSlideModal(<?php echo htmlspecialchars(json_encode($s)); ?>)" class="btn-admin btn-admin-secondary text-xs py-1 px-2.5" title="Edit Slide">
                                             <i class="fas fa-pen text-[10px]"></i>
                                         </button>
-                                        <form method="POST" class="inline" onsubmit="return confirm('Delete this banner slide permanently?');">
-                                            <input type="hidden" name="delete_slide" value="1">
-                                            <input type="hidden" name="slide_id" value="<?php echo $s['id']; ?>">
-                                            <button type="submit" class="btn-admin btn-admin-danger text-xs py-1 px-2" title="Delete">
-                                                <i class="fas fa-trash-alt text-[10px]"></i>
-                                            </button>
-                                        </form>
+                                        <button type="button" onclick="confirmDeleteSlide(<?php echo (int)$s['id']; ?>)" class="btn-admin btn-admin-danger text-xs py-1 px-2" title="Delete">
+                                            <i class="fas fa-trash-alt text-[10px]"></i>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -528,6 +524,12 @@ require_once 'includes/header.php';
     </div>
 
 </div>
+
+<!-- HIDDEN SINGLE DELETE FORM (kept outside #bulk-form to avoid invalid nested forms) -->
+<form id="single-delete-form" method="POST" class="hidden">
+    <input type="hidden" name="delete_slide" value="1">
+    <input type="hidden" name="slide_id" id="delete-slide-id" value="0">
+</form>
 
 <!-- SLIDE ADD / EDIT MODAL DIALOG -->
 <div id="slide-modal" class="fixed inset-0 z-[9999] hidden items-center justify-center p-4">
@@ -990,10 +992,40 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+function clearBulkSelection() {
+    document.querySelectorAll('.row-checkbox').forEach(cb => { cb.checked = false; });
+    const selectAll = document.getElementById('select-all');
+    if (selectAll) selectAll.checked = false;
+    if (typeof window.updateBulkBar === 'function') window.updateBulkBar();
+}
+
+async function confirmDeleteSlide(id) {
+    const message = 'Are you sure you want to delete this hero slide? This action cannot be undone.';
+    const ok = typeof window.showConfirm === 'function'
+        ? await window.showConfirm(message, {
+            title: 'Delete Hero Slide',
+            type: 'danger',
+            confirmText: 'Delete Slide'
+        })
+        : confirm(message);
+    if (ok) {
+        document.getElementById('delete-slide-id').value = id;
+        document.getElementById('single-delete-form').submit();
+    }
+}
+
 async function submitBulkDelete() {
     const checked = document.querySelectorAll('.row-checkbox:checked');
     if (checked.length === 0) return;
-    if (confirm(`Are you sure you want to delete ${checked.length} selected slides?`)) {
+    const message = `Are you sure you want to delete ${checked.length} selected slides?`;
+    const ok = typeof window.showConfirm === 'function'
+        ? await window.showConfirm(message, {
+            title: 'Delete Selected Slides',
+            type: 'danger',
+            confirmText: 'Delete Slides'
+        })
+        : confirm(message);
+    if (ok) {
         document.getElementById('bulk-form').submit();
     }
 }
