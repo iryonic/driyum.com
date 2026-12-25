@@ -68,12 +68,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <h1 class="!text-2xl sm:!text-3xl font-heading font-bold text-white leading-snug">
                     Create your customer account
                 </h1>
-                <p class="text-sm text-emerald-100/80 mt-3 leading-relaxed">
+                <p class="hidden md:block text-sm text-emerald-100/80 mt-3 leading-relaxed">
                     Save favourite packs to your wishlist, check out faster, and view your complete order history anytime.
                 </p>
             </div>
 
-            <ul class="space-y-2.5 text-xs text-emerald-100/85 border-t border-white/15 pt-5">
+            <ul class="hidden md:block space-y-2.5 text-xs text-emerald-100/85 border-t border-white/15 pt-5">
                 <li class="flex items-center gap-2.5">
                     <i class="fas fa-check text-[10px] text-[#19DC7E]" aria-hidden="true"></i>
                     <span>Faster repeat checkout</span>

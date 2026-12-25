@@ -491,7 +491,7 @@ window.updateCartIcon = async function () {
         const response = await fetch(`${BASE_URL}api/cart.php?action=get_count`);
         const data = await response.json();
         if (data.success) {
-            document.querySelectorAll('#cart-count, #mobile-cart-count, #desktop-cart-count, #cart-drawer-count').forEach(el => {
+            document.querySelectorAll('#cart-count, #mobile-cart-count, #dock-cart-count, #desktop-cart-count, #cart-drawer-count').forEach(el => {
                 el.textContent = data.count;
             });
         }

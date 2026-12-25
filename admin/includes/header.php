@@ -80,32 +80,9 @@ $active_meta = $page_meta[$curr_page] ?? ['title' => 'Administration', 'group' =
     <!-- Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <!-- Tailwind CDN with Custom Config -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            dark: '#004f42',
-                            darker: '#003a31',
-                            primary: '#15803d',
-                            accent: '#24B25D',
-                            light: '#f0fdf4'
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Figtree', 'system-ui', '-apple-system', 'sans-serif'],
-                        heading: ['Montserrat', 'Figtree', 'sans-serif']
-                    }
-                }
-            }
-        }
-    </script>
-
-    <!-- Custom Admin Design System -->
+    <!-- Custom Admin Design System & Production Tailwind CSS -->
     <link rel="stylesheet" href="../assets/css/admin.css?v=<?php echo filemtime('../assets/css/admin.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/tailwind.min.css?v=<?php echo @filemtime(__DIR__ . '/../../assets/css/tailwind.min.css') ?: 1; ?>">
 
     <style>
         .admin-sidebar { 

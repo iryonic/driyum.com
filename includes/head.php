@@ -28,7 +28,6 @@ $preconnect_razorpay = $preconnect_razorpay ?? false;
 <link rel="apple-touch-icon" href="<?php echo get_url('assets/images/logoicon.png'); ?>">
 
 <!-- Critical Resource Preconnects -->
-<link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
@@ -40,7 +39,8 @@ $preconnect_razorpay = $preconnect_razorpay ?? false;
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet"></noscript>
 <?php else: ?>
-<link href="https://fonts.googleapis.com/css2?family=Delius&family=Figtree:wght@300..900&family=Montserrat:wght@100..900&family=Outfit:wght@100..900&display=swap" rel="stylesheet">
+<link rel="preload" href="https://fonts.googleapis.com/css2?family=Delius&family=Figtree:wght@300..900&family=Montserrat:wght@100..900&family=Outfit:wght@100..900&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Delius&family=Figtree:wght@300..900&family=Montserrat:wght@100..900&family=Outfit:wght@100..900&display=swap" rel="stylesheet"></noscript>
 <?php endif; ?>
 
 <script>
@@ -60,37 +60,13 @@ if (function_exists('render_seo_tags')) {
 }
 ?>
 
-<!-- Optimized Asset Loading -->
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-    tailwind.config = {
-        theme: {
-            extend: {
-                fontFamily: {
-                    sans: ['Figtree', 'sans-serif'],
-                    heading: ['Montserrat', 'sans-serif'],
-                    cute: ['Delius', 'cursive'],
-                },
-                colors: {
-                    brand: {
-                        dark: '#004F42',
-                        soft: '#17775D',
-                        vibrant: '#24B25D',
-                        orange: '#F67E42',
-                        cream: '#FFFEDC',
-                        yellow: '#EDB02C',
-                    }
-                }
-            }
-        }
-    }
-</script>
 <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
 
 <?php if ($load_chunky_css): ?>
 <link rel="stylesheet" href="<?php echo get_url('assets/css/chunky.css'); ?>?v=<?php echo @filemtime(__DIR__ . '/../assets/css/chunky.css') ?: 1; ?>">
 <?php endif; ?>
+<link rel="stylesheet" href="<?php echo get_url('assets/css/tailwind.min.css'); ?>?v=<?php echo @filemtime(__DIR__ . '/../assets/css/tailwind.min.css') ?: 1; ?>">
 <?php if ($load_swiper): ?>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
@@ -108,7 +84,45 @@ if (function_exists('render_seo_tags')) {
     const FREE_SHIPPING_THRESHOLD = <?php echo get_setting('free_shipping_threshold', 499); ?>;
 </script>
 <?php if ($load_storefront_js): ?>
-<script src="<?php echo get_url('assets/js/dialogs.js'); ?>?v=<?php echo @filemtime(__DIR__ . '/../assets/js/dialogs.js') ?: 1; ?>"></script>
+<style>
+    @view-transition {
+        navigation: auto;
+    }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 0.16s;
+    }
+    ::view-transition-group(driyum-mobile-dock),
+    ::view-transition-old(driyum-mobile-dock),
+    ::view-transition-new(driyum-mobile-dock) {
+        animation: none !important;
+        z-index: 9999;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+            animation: none !important;
+        }
+    }
+</style>
+<script type="speculationrules">
+{
+    "prerender": [
+        {
+            "source": "document",
+            "where": {
+                "and": [
+                    { "selector_matches": "#driyum-mobile-dock-v2 a[href]" },
+                    { "not": { "href_matches": "/*logout*" } }
+                ]
+            },
+            "eagerness": "moderate"
+        }
+    ]
+}
+</script>
+<script src="<?php echo get_url('assets/js/dialogs.js'); ?>?v=<?php echo @filemtime(__DIR__ . '/../assets/js/dialogs.js') ?: 1; ?>" defer></script>
 <script src="<?php echo get_url('assets/js/chunky.js'); ?>?v=<?php echo @filemtime(__DIR__ . '/../assets/js/chunky.js') ?: 1; ?>" defer></script>
 <?php endif; ?>
 

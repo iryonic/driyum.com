@@ -118,13 +118,34 @@ if (isset($_SESSION['cart']) && is_array($_SESSION['cart'])) {
 
         body {
             background-color: #FFFFFF;
-            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            font-family: 'Figtree', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
             color: #1F2937;
+            overflow-x: clip;
         }
-        #productShowcaseCard{
+        html {
+            overflow-x: clip;
+        }
+        #productShowcaseCard {
             border-bottom-left-radius: 26px;
             border-bottom-right-radius: 26px;
             aspect-ratio: 1;
+        }
+        @media (min-width: 640px) {
+            #productShowcaseCard {
+                border-radius: 1.5rem;
+            }
+        }
+        @media (min-width: 1024px) {
+            #productShowcaseCard {
+                aspect-ratio: auto;
+            }
+        }
+        @media (max-width: 768px) {
+            #cart-sidebar h2 {
+                font-size: 1.25rem !important;
+                line-height: 1.4 !important;
+                margin-bottom: 0 !important;
+            }
         }
 
         .thumb-active {
@@ -217,7 +238,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
 </header>
 
-<main class="containar mx-auto  sm:px-6 lg:px-8 pb-28 sm:pt-2 sm:pb-32 lg:py-8 max-w-7xl">
+<main class="w-full mx-auto sm:px-6 lg:px-8 pb-28 sm:pt-2 sm:pb-32 lg:py-8 max-w-7xl">
     
     <!-- DESKTOP BREADCRUMBS -->
     <nav class="hidden lg:flex items-center gap-2 mb-6 text-sm font-semibold text-gray-400">
@@ -234,7 +255,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <!-- LEFT COLUMN: PRODUCT GALLERY -->
         <div class="lg:col-span-6 space-y-3 sm:space-y-4 lg:sticky lg:top-24">
             <!-- Showcase Card with Hand Swipe / Touch Support -->
-            <div id="productShowcaseCard" style="touch-action: pan-y;" class="relative bg-[#F8F9FA]  sm:rounded-3xl  flex items-center justify-center border border-gray-100 overflow-hidden aspect-square  lg:aspect-auto lg:min-h-[480px] group shadow-sm select-none cursor-grab active:cursor-grabbing">
+            <div id="productShowcaseCard" style="touch-action: pan-y;" class="relative bg-[#F8F9FA] rounded-b-[26px] sm:rounded-3xl flex items-center justify-center border border-gray-100 overflow-hidden aspect-square lg:aspect-auto lg:min-h-[480px] group shadow-sm select-none cursor-grab active:cursor-grabbing">
                 
                 <!-- Expand / Fullscreen Button -->
                 <button onclick="openImageModal()" class="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 w-9 h-9 sm:w-10 sm:h-10 bg-white/90 hover:bg-white text-gray-600 hover:text-black rounded-full shadow-sm border border-gray-200/60 flex items-center justify-center transition hover:scale-105 active:scale-95" title="Expand View">
@@ -270,7 +291,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <?php if (count($all_images) > 1): ?>
             <div class="flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar py-1">
                 <?php foreach ($all_images as $idx => $img): ?>
-                    <button onclick="selectImage(<?php echo $idx; ?>)" class="thumb-btn flex-shrink-0 w-14 h-14 sm:w-18 sm:h-18 lg:w-20 lg:h-20 bg-white rounded-xl sm:rounded-2xl p-1 sm:p-1.5 border-2 transition-all <?php echo $idx === 0 ? 'thumb-active' : 'border-gray-200 hover:border-gray-300'; ?>">
+                    <button onclick="selectImage(<?php echo $idx; ?>)" class="thumb-btn flex-shrink-0 w-14 h-14 sm:w-[4.5rem] sm:h-[4.5rem] lg:w-20 lg:h-20 bg-white rounded-xl sm:rounded-2xl p-1 sm:p-1.5 border-2 transition-all <?php echo $idx === 0 ? 'thumb-active' : 'border-gray-200 hover:border-gray-300'; ?>">
                         <img src="<?php echo $img; ?>" onerror="this.src='<?php echo get_url('assets/images/placeholder.png'); ?>';" alt="Thumb <?php echo $idx + 1; ?>" class="w-full h-full object-contain rounded-lg sm:rounded-xl">
                     </button>
                 <?php endforeach; ?>
@@ -279,7 +300,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </div>
 
         <!-- RIGHT COLUMN: PRODUCT DETAILS & PURCHASE -->
-        <div class="lg:col-span-6 space-y-5 sm:space-y-6 m-4">
+        <div class="lg:col-span-6 space-y-5 sm:space-y-6 px-4 pt-4 sm:p-0">
             
             <!-- Header Badges & Title -->
             <div class="space-y-2 sm:space-y-3">
@@ -334,7 +355,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     <button 
                         onclick="addToCart(<?php echo $id; ?>, this, 1)" 
                         <?php echo $product['stock'] <= 0 ? 'disabled' : ''; ?>
-                        class="<?php echo $product['stock'] <= 0 ? 'border-gray-200 text-gray-300 cursor-not-allowed' : 'border-2 border-[#00875A] text-[#00875A] hover:bg-[#EBF8F2] active:scale-95'; ?> py-3 sm:py-3.5 px-4 sm:px-6 rounded-full font-extrabold text-sm sm:text-lg uppercase tracking-wider transition-all flex items-center justify-center gap-2">
+                        class="<?php echo $product['stock'] <= 0 ? 'border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-[#00875A] text-[#00875A] hover:bg-[#EBF8F2] active:scale-95'; ?> border-2 py-3 sm:py-3.5 px-4 sm:px-6 rounded-full font-extrabold text-sm sm:text-lg uppercase tracking-wider transition-all flex items-center justify-center gap-2">
                         <span>ADD +</span>
                     </button>
 
@@ -361,7 +382,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
                 <!-- Accordion 2: Nutritional Value Profile (OPEN BY DEFAULT - Screenshot 2) -->
                 <div class="accordion-item open bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden shadow-xs">
-                    <button type="button" onclick="toggleAccordion(this)" class="w-full p-4 px-4.5 sm:px-5 flex items-center justify-between text-left hover:bg-gray-50/50 transition">
+                    <button type="button" onclick="toggleAccordion(this)" class="w-full p-4 sm:px-5 flex items-center justify-between text-left hover:bg-gray-50/50 transition">
                         <div class="flex items-center gap-2.5 sm:gap-3 text-sm sm:text-lg font-bold text-gray-900">
                             <i class="far fa-heart text-[#00875A] text-sm sm:text-lg font-bold"></i>
                             <span>Nutritional Value </span>
@@ -427,7 +448,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     $storage_paragraphs = array_filter(array_map('trim', explode("\n", str_replace("\r", "", $storage_content))));
                 ?>
                 <div class="accordion-item bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden shadow-xs">
-                    <button type="button" onclick="toggleAccordion(this)" class="w-full p-4 px-4.5 sm:px-5 flex items-center justify-between text-left hover:bg-gray-50/50 transition">
+                    <button type="button" onclick="toggleAccordion(this)" class="w-full p-4 sm:px-5 flex items-center justify-between text-left hover:bg-gray-50/50 transition">
                         <div class="flex items-center gap-2.5 sm:gap-3 text-sm sm:text-lg font-bold text-gray-900">
                             <i class="fas fa-boxes-packing text-[#00875A] text-sm sm:text-lg"></i>
                             <span><?php echo htmlspecialchars($storage_title); ?></span>
@@ -454,7 +475,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
 
     <!-- CUSTOMER RATINGS & WRITE A REVIEW SECTION (Screenshot 3) -->
-    <section id="reviews" class="mx-2 pt-6 sm:pt-10 pb-12 sm:pb-16 border-t border-gray-100 max-w-6xl ">
+    <section id="reviews" class="px-4 sm:px-0 pt-6 sm:pt-10 pb-12 sm:pb-16 border-t border-gray-100 max-w-6xl lg:mx-auto">
         <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight mb-6 sm:mb-8">
             Customer Ratings
         </h2>
@@ -503,7 +524,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                         <textarea name="comment" rows="3" required placeholder="How did you like this Product ? Describe taste, packing, and quality..." class="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-gray-200 text-sm sm:text-lg focus:outline-none focus:border-[#00875A] focus:ring-1 focus:ring-[#00875A] transition resize-none"></textarea>
                     </div>
 
-                    <button type="submit" class="w-full bg-[#00875A] hover:bg-[#00704A] text-white font-extrabold py-3 sm:py-3.5 px-6 rounded-xl transition shadow-md active:scale-98 text-sm sm:text-lg uppercase tracking-wider">
+                    <button type="submit" class="w-full bg-[#00875A] hover:bg-[#00704A] text-white font-extrabold py-3 sm:py-3.5 px-6 rounded-xl transition shadow-md active:scale-[0.98] text-sm sm:text-lg uppercase tracking-wider">
                         Submit Review
                     </button>
                 </form>
@@ -572,10 +593,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     <!-- RECOMMENDED PRODUCTS SLIDING CAROUSEL (Screenshot 4 - Enhanced Touch Slider) -->
     <?php if (!empty($related)): ?>
-    <section class="pt-8 sm:pt-10 pb-16 border-t border-gray-100 mx-3">
+    <section class="pt-8 sm:pt-10 pb-16 border-t border-gray-100 px-4 sm:px-0">
         <div class="flex items-end justify-between mb-6 sm:mb-8">
             <div>
-                <span class="text-[10px] text-lgfont-extrabold uppercase tracking-wider text-[#00875A] flex items-center gap-1.5 mb-1">
+                <span class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#00875A] flex items-center gap-1.5 mb-1">
                     <span class="w-2 h-2 rounded-full bg-[#00875A]"></span>
                     <span>More of What You Love</span>
                 </span>
@@ -675,14 +696,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <button 
             onclick="addToCart(<?php echo $id; ?>, this, 1)" 
             <?php echo $product['stock'] <= 0 ? 'disabled' : ''; ?>
-            class="<?php echo $product['stock'] <= 0 ? 'border-gray-200 text-gray-300 cursor-not-allowed' : 'px-4 border-2 border-[#00875A] text-[#00875A] hover:bg-emerald-50 active:scale-95'; ?> px-4.5 sm:px-6  sm:py-2 rounded-full font-bold text-sm sm:text-lg uppercase tracking-wider transition-all min-h-[46px] flex items-center justify-center">
+            class="<?php echo $product['stock'] <= 0 ? 'border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-[#00875A] text-[#00875A] hover:bg-emerald-50 active:scale-95'; ?> border-2 px-4 sm:px-6 py-2 rounded-full font-bold text-sm sm:text-base uppercase tracking-wider transition-all min-h-[46px] flex items-center justify-center">
             ADD +
         </button>
 
         <button 
             onclick="quickBuy(<?php echo $id; ?>, this, 1)" 
             <?php echo $product['stock'] <= 0 ? 'disabled' : ''; ?>
-            class="<?php echo $product['stock'] <= 0 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-[#F97316] text-white hover:bg-[#EA580C] active:scale-95 shadow-md hover:shadow-lg shadow-orange-500/25'; ?> px-5 sm:px-7  sm:py-2 rounded-full font-bold text-sm sm:text-lg uppercase tracking-wider transition-all min-h-[46px] flex items-center justify-center gap-1.5">
+            class="<?php echo $product['stock'] <= 0 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-[#F97316] text-white hover:bg-[#EA580C] active:scale-95 shadow-md hover:shadow-lg shadow-orange-500/25'; ?> px-5 sm:px-7 py-2 rounded-full font-bold text-sm sm:text-base uppercase tracking-wider transition-all min-h-[46px] flex items-center justify-center gap-1.5">
             <span>BUY </span>
             <i class="fas fa-arrow-right text-[11px]"></i>
         </button>

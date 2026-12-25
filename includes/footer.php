@@ -113,299 +113,614 @@
     </div>
 </footer>
 
-<!-- MOBILE NAV - CHUNKY PREMIUM - V2 Modern -->
+<!-- MOBILE IPHONE GLASS DOCK -->
 <style>
-    /* Modern iOS-Style Floating Dock */
-    #driyum-mobile-dock-v2 {
-        display: none;
-        position: fixed;
-        bottom: 10px;
-        left: 0;
-        right: 0;
-        justify-content: center;
-        z-index: 999; /* Higher than page content, below modals (1000+) */
-        pointer-events: none; /* Container is passthrough */
+    @media screen and (min-width: 768px) {
+        #driyum-mobile-dock-v2 {
+            display: none !important;
+        }
     }
 
-    @media screen and (max-width: 768px) {
+    @media screen and (max-width: 767px) {
         #driyum-mobile-dock-v2 {
             display: flex;
-            animation: dock-pop-up 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-        }
-
-        @keyframes dock-pop-up {
-            from { transform: translateY(100px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
+            justify-content: center;
+            position: fixed;
+            bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+            left: 0;
+            right: 0;
+            padding: 0 12px;
+            z-index: 999;
+            pointer-events: none;
+            view-transition-name: driyum-mobile-dock;
         }
 
         #driyum-mobile-dock-inner-v2 {
             pointer-events: auto;
-            background: rgba(5, 5, 5, 0.98); /* Slate 900 Glass */  
-            backdrop-filter: blur(24px) saturate(140%);
-            -webkit-backdrop-filter: blur(24px) saturate(140%);
-            
-            border: 1px solid rgba(27, 26, 26, 0.04);
-            box-shadow: 
-                0 20px 40px -5px rgba(0, 0, 0, 0.4),
-                0 10px 10px -5px rgba(0, 0, 0, 0.3),
-                inset 0 1px 0 rgba(255, 255, 255, 0.15); /* Top highlight */
-            
-            border-radius: 10px;
-            padding: 0 28px;
-            height: 60px;
-            width: 650px;
-            min-width: 320px;
-            max-width: 95%;
-            
-            display: flex;
+            position: relative;
+            width: 100%;
+            max-width: 404px;
+            height: 62px;
+            padding: 5px;
+            border-radius: 9999px;
+            background-color: rgba(255, 255, 255, 0.48);
+            backdrop-filter: blur(22px) saturate(200%);
+            -webkit-backdrop-filter: blur(22px) saturate(200%);
+            border: 1px solid rgba(255, 255, 255, 0.78);
+            box-shadow:
+                0 16px 38px -8px rgba(0, 42, 35, 0.2),
+                0 4px 12px rgba(15, 23, 42, 0.08),
+                inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
+                inset 0 -1.5px 2px rgba(0, 79, 66, 0.08);
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
             align-items: center;
-            justify-content: space-between;
-            gap: 12px;
+            transition: background-color 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.38s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        @keyframes dot-fade {
-            from { transform: scale(0); opacity: 0; }
-            to { transform: scale(1); opacity: 1; }
+        /* Specular top glass dome highlight */
+        #driyum-mobile-dock-inner-v2::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            pointer-events: none;
+            z-index: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 0.56) 0%,
+                rgba(255, 255, 255, 0.08) 42%,
+                rgba(255, 255, 255, 0) 62%
+            );
+            transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Smooth crossfaded dark obsidian glass overlay (avoids gradient snap) */
+        #driyum-mobile-dock-inner-v2::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0;
+            background: linear-gradient(
+                135deg,
+                rgba(18, 30, 26, 0.72) 0%,
+                rgba(9, 18, 15, 0.56) 50%,
+                rgba(20, 32, 28, 0.68) 100%
+            );
+            transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #dock-sliding-pill {
+            position: absolute;
+            top: 5px;
+            bottom: 5px;
+            left: 0;
+            width: 0;
+            border-radius: 9999px;
+            background-color: rgba(255, 255, 255, 0.84);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            box-shadow:
+                0 3px 10px rgba(0, 79, 66, 0.11),
+                inset 0 1.5px 1px rgba(255, 255, 255, 1),
+                inset 0 -1px 1px rgba(0, 79, 66, 0.06);
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0;
+            overflow: hidden;
+            will-change: transform, width, opacity;
+            transition:
+                transform 0.42s cubic-bezier(0.22, 1.18, 0.36, 1),
+                width 0.36s cubic-bezier(0.22, 1.18, 0.36, 1),
+                opacity 0.2s ease,
+                background-color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #dock-sliding-pill::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            opacity: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(25, 220, 126, 0.28) 0%,
+                rgba(25, 220, 126, 0.12) 100%
+            );
+            transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Instant SSR initial position (zero opacity-0 flash on page render) */
+        #driyum-mobile-dock-v2[data-base-idx="0"] #dock-sliding-pill {
+            opacity: 1;
+            width: calc(20% - 8px);
+            left: 8px;
+        }
+        #driyum-mobile-dock-v2[data-base-idx="1"] #dock-sliding-pill {
+            opacity: 1;
+            width: calc(20% - 8px);
+            left: calc(20% + 6px);
+        }
+        #driyum-mobile-dock-v2[data-base-idx="3"] #dock-sliding-pill {
+            opacity: 1;
+            width: calc(20% - 8px);
+            left: calc(60% + 2px);
         }
 
         .dock-item-v2 {
+            position: relative;
+            z-index: 2;
+            height: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            color: #fafbfbff; /* Slate 400 */
-            text-decoration: none;
+            gap: 2.5px;
             background: transparent;
             border: none;
             padding: 0;
-            width: 60px;
-            height: 100%;
-            position: relative;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            gap: 4px;
-        }
-        
-        .dock-label-v2 {
-            font-size: 10px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            font-family: 'Figtree', sans-serif;
-            opacity: 0.7;
-            transition: all 0.3s ease;
-            pointer-events: none;
-        }
-
-        /* Hover/Active Effects */
-        .dock-item-v2 i {
-            font-size: 18px;
-            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s;
-            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
-        }
-
-        .dock-item-v2.active i {
-            color: #24B25D;
-            transform: translateY(-1px) scale(1.05);
-            filter: drop-shadow(0 0 12px rgba(25, 220, 126, 0.4));
-        }
-
-        .dock-item-v2.active .dock-label-v2 {
-            color: #24B25D;
-            opacity: 1;
-            transform: translateY(-1px);
-        }
-
-        .dock-item-v2.active::after {
-            content: '';
-            position: absolute;
-            bottom: 6px;
-            width: 4px;
-            height: 4px;
-            background: #24B25D;
-            border-radius: 50%;
-            box-shadow: 0 0 12px rgba(25, 220, 126, 0.8);
-            animation: dot-fade 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-        }
-
-        /* FAB (Cart) Button */
-        .dock-fab-wrapper-v2 {
-            position: relative;
-            width: 76px;
-            height: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            transform: translateY(-34px);
-            z-index: 10;
-        }
-
-        .dock-fab-v2 {
-            width: 64px;
-            height: 64px;
-            background: linear-gradient(135deg, #24B25D 0%, #059669 100%);
-            border: 6px solid #0f172a; /* Slate 900 to match background */
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #022c22;
-            box-shadow: 
-                0 15px 30px -5px rgba(25, 220, 126, 0.5),
-                inset 0 2px 4px rgba(255, 255, 255, 0.3);
-            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            text-decoration: none;
+            color: #1e293b;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
             cursor: pointer;
+            transition: color 0.34s ease, text-shadow 0.34s ease, transform 0.14s ease;
+            -webkit-tap-highlight-color: transparent;
         }
 
-        .dock-fab-v2:active {
-            transform: scale(0.9);
+        .dock-item-v2:active {
+            transform: scale(0.92);
         }
 
-        .dock-fab-v2 i {
-            font-size: 28px;
-        }
-
-        .dock-badge-v2 {
-            position: absolute;
-            top: -2px;
-            right: -2px;
-            background: #EF4444;
-            color: white;
-            font-size: 10px;
-            font-weight: 900;
-            min-width: 22px;
+        .dock-icon-pill {
             height: 22px;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 99px;
-            border: 3px solid #0f172a;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-            animation: dock-pop-up 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transition: transform 0.3s cubic-bezier(0.22, 1.25, 0.36, 1), color 0.34s ease;
+        }
+
+        .dock-icon-pill i {
+            font-size: 16px;
+        }
+
+        .dock-label-v2 {
+            font-family: 'Figtree', sans-serif;
+            font-size: 10.5px;
+            line-height: 1.1;
+            font-weight: 600;
+            color: inherit;
+            transition: color 0.34s ease;
+        }
+
+        .dock-item-v2.active {
+            color: #004F42;
+        }
+
+        .dock-item-v2.active .dock-icon-pill {
+            transform: translateY(-1px) scale(1.06);
+            color: #004F42;
+        }
+
+        .dock-item-v2.active .dock-label-v2 {
+            font-weight: 700;
+            color: #004F42;
+        }
+
+        .dock-bag-slot {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+        }
+
+        .dock-bag-btn {
+            position: relative;
+            width: 52px;
+            height: 48px;
+            border-radius: 9999px;
+            background: rgba(0, 79, 66, 0.94);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.24),
+                0 6px 16px rgba(0, 79, 66, 0.28);
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.34s ease, box-shadow 0.34s ease, transform 0.16s cubic-bezier(0.22, 1.25, 0.36, 1);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .dock-bag-btn:active {
+            transform: scale(0.92);
+            background: #003b31;
+        }
+
+        .dock-bag-btn i {
+            font-size: 17px;
+            color: #19DC7E;
+        }
+
+        .dock-badge-v2 {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #19DC7E;
+            color: #002A23;
+            border: 2px solid rgba(255, 255, 255, 0.96);
+            font-family: 'Figtree', sans-serif;
+            font-size: 10px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+            transition: border-color 0.34s ease;
+        }
+
+        /* Adaptive Dark Backdrop Mode (crossfaded via opacity for seamless transition) */
+        #driyum-mobile-dock-v2.dock-on-dark #driyum-mobile-dock-inner-v2 {
+            background-color: rgba(12, 22, 19, 0.45);
+            border-color: rgba(255, 255, 255, 0.22);
+            box-shadow:
+                0 18px 40px -8px rgba(0, 0, 0, 0.55),
+                inset 0 1.5px 1px rgba(255, 255, 255, 0.26),
+                inset 0 -1px 2px rgba(0, 0, 0, 0.32);
+        }
+
+        #driyum-mobile-dock-v2.dock-on-dark #driyum-mobile-dock-inner-v2::before {
+            opacity: 0.32;
+        }
+
+        #driyum-mobile-dock-v2.dock-on-dark #driyum-mobile-dock-inner-v2::after {
+            opacity: 1;
+        }
+
+        #driyum-mobile-dock-v2.dock-on-dark #dock-sliding-pill {
+            background-color: rgba(14, 28, 24, 0.32);
+            border-color: rgba(25, 220, 126, 0.4);
+            box-shadow:
+                0 3px 12px rgba(0, 0, 0, 0.28),
+                inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        }
+
+        #driyum-mobile-dock-v2.dock-on-dark #dock-sliding-pill::after {
+            opacity: 1;
+        }
+
+        #driyum-mobile-dock-v2.dock-on-dark .dock-item-v2 {
+            color: rgba(241, 245, 249, 0.9);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+        }
+
+        #driyum-mobile-dock-v2.dock-on-dark .dock-item-v2.active,
+        #driyum-mobile-dock-v2.dock-on-dark .dock-item-v2.active .dock-icon-pill,
+        #driyum-mobile-dock-v2.dock-on-dark .dock-item-v2.active .dock-label-v2 {
+            color: #19DC7E;
+            text-shadow: none;
+        }
+
+        #driyum-mobile-dock-v2.dock-on-dark .dock-bag-btn {
+            border-color: rgba(25, 220, 126, 0.45);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.22),
+                0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+
+        #driyum-mobile-dock-v2.dock-on-dark .dock-badge-v2 {
+            border-color: #0b1613;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #dock-sliding-pill, #dock-sliding-pill::after, .dock-icon-pill, .dock-item-v2, .dock-bag-btn,
+            #driyum-mobile-dock-inner-v2, #driyum-mobile-dock-inner-v2::before, #driyum-mobile-dock-inner-v2::after {
+                transition: none !important;
+            }
         }
     }
 </style>
 
-<script>
-    // DEFINE TOGGLE FUNCTION IMMEDIATELY FOR DOCK & TOPBAR RELIABILITY
-    window.toggleMobileMenuDrawer = function(forceOpen) {
-        const overlay = document.getElementById('mobile-menu-overlay');
-        const drawer = document.getElementById('mobile-menu-drawer');
-        const bottomNavBtn = document.getElementById('mobile-menu-trigger-btn');
-        const topNavBtn = document.getElementById('mobile-top-menu-btn');
-        
-        if (!overlay || !drawer) return;
-
-        const isHidden = overlay.classList.contains('hidden');
-        const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
-
-        if (shouldOpen && isHidden) {
-            overlay.classList.remove('hidden');
-            void overlay.offsetWidth;
-            overlay.style.opacity = '1';
-            drawer.style.transform = 'translateX(0)';
-            document.body.style.overflow = 'hidden';
-
-            if (bottomNavBtn) {
-                bottomNavBtn.classList.add('active');
-                const icon = bottomNavBtn.querySelector('i');
-                const label = bottomNavBtn.querySelector('span');
-                if (icon) icon.className = 'fas fa-times';
-                if (label) label.textContent = 'Close';
-            }
-            if (topNavBtn) {
-                topNavBtn.setAttribute('aria-expanded', 'true');
-                const topIcon = topNavBtn.querySelector('i');
-                if (topIcon) topIcon.className = 'fas fa-times text-base';
-            }
-        } else if (!shouldOpen && !isHidden) {
-            overlay.style.opacity = '0';
-            drawer.style.transform = 'translateX(-100%)';
-            setTimeout(() => overlay.classList.add('hidden'), 300);
-            document.body.style.overflow = '';
-
-            if (bottomNavBtn) {
-                bottomNavBtn.classList.remove('active');
-                const icon = bottomNavBtn.querySelector('i');
-                const label = bottomNavBtn.querySelector('span');
-                if (icon) icon.className = 'fas fa-bars';
-                if (label) label.textContent = 'Menu';
-            }
-            if (topNavBtn) {
-                topNavBtn.setAttribute('aria-expanded', 'false');
-                const topIcon = topNavBtn.querySelector('i');
-                if (topIcon) topIcon.className = 'fas fa-bars text-base';
-            }
-        }
-    };
-
-    // Close drawer with Escape and support touch-tap toggle for Categories mega-menu on tablets
-    document.addEventListener('DOMContentLoaded', function() {
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                const overlay = document.getElementById('mobile-menu-overlay');
-                if (overlay && !overlay.classList.contains('hidden')) {
-                    window.toggleMobileMenuDrawer(false);
-                }
-                const mega = document.getElementById('desktop-categories-trigger');
-                if (mega) mega.classList.remove('is-open');
-            }
-        });
-
-        const megaTrigger = document.getElementById('desktop-categories-trigger');
-        if (megaTrigger) {
-            const triggerLink = megaTrigger.querySelector('a');
-            if (triggerLink && window.matchMedia && window.matchMedia('(hover: none)').matches) {
-                triggerLink.addEventListener('click', function(e) {
-                    if (!megaTrigger.classList.contains('is-open')) {
-                        e.preventDefault();
-                        megaTrigger.classList.add('is-open');
-                    }
-                });
-            }
-            document.addEventListener('click', function(e) {
-                if (!megaTrigger.contains(e.target)) {
-                    megaTrigger.classList.remove('is-open');
-                }
-            });
-        }
-    });
-</script>
-
-<div id="driyum-mobile-dock-v2">
+<?php
+$curr_dock_page = basename($_SERVER['PHP_SELF'] ?? '');
+$dock_is_home = in_array($curr_dock_page, ['index.php', ''], true);
+$dock_is_shop = in_array($curr_dock_page, ['shop.php', 'product.php'], true);
+$dock_is_track = ($curr_dock_page === 'track.php');
+$dock_base_idx = $dock_is_home ? '0' : ($dock_is_shop ? '1' : ($dock_is_track ? '3' : ''));
+$dock_cart_count = isset($_SESSION['cart']) && is_array($_SESSION['cart']) ? array_sum(array_map('intval', $_SESSION['cart'])) : 0;
+?>
+<nav id="driyum-mobile-dock-v2" class="md:hidden" aria-label="Mobile Bottom Navigation" data-base-idx="<?php echo htmlspecialchars($dock_base_idx); ?>">
     <div id="driyum-mobile-dock-inner-v2">
+        <span id="dock-sliding-pill" aria-hidden="true"></span>
+
         <!-- Home -->
-        <a href="<?php echo get_url(''); ?>" class="dock-item-v2 <?php echo in_array(basename($_SERVER['PHP_SELF']), ['index.php', '']) ? 'active' : ''; ?>">
-            <i class="fas fa-home"></i>
+        <a href="<?php echo get_url(''); ?>" data-dock-idx="0" class="dock-item-v2 <?php echo $dock_is_home ? 'active' : ''; ?>">
+            <div class="dock-icon-pill"><i class="fas fa-house" aria-hidden="true"></i></div>
             <span class="dock-label-v2">Home</span>
         </a>
 
         <!-- Shop -->
-        <a href="<?php echo get_url('shop'); ?>" class="dock-item-v2 <?php echo basename($_SERVER['PHP_SELF'])=='shop.php' ? 'active' : ''; ?>">
-            <i class="fa-solid fa-bag-shopping"></i>
+        <a href="<?php echo get_url('shop'); ?>" data-dock-idx="1" class="dock-item-v2 <?php echo $dock_is_shop ? 'active' : ''; ?>">
+            <div class="dock-icon-pill"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i></div>
             <span class="dock-label-v2">Shop</span>
         </a>
 
-        <!-- Cart FAB (Center) -->
-        <div class="dock-fab-wrapper-v2">
-            <a href="#" onclick="openCartSidebar(); return false;" class="dock-fab-v2">
-                <i class="fas fa-shopping-cart"></i>
-                <span class="dock-badge-v2" id="mobile-cart-count">0</span>
-            </a>
+        <!-- Center Bag Action -->
+        <div class="dock-bag-slot">
+            <button type="button" onclick="openCartSidebar()" class="dock-bag-btn" aria-label="Open shopping bag">
+                <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
+                <span class="dock-badge-v2" id="dock-cart-count"><?php echo (int)$dock_cart_count; ?></span>
+            </button>
         </div>
 
         <!-- Track -->
-        <a href="<?php echo get_url('track'); ?>" class="dock-item-v2 <?php echo basename($_SERVER['PHP_SELF'])=='track.php' ? 'active' : ''; ?>">
-            <i class="fas fa-map-location-dot"></i>
+        <a href="<?php echo get_url('track'); ?>" data-dock-idx="3" class="dock-item-v2 <?php echo $dock_is_track ? 'active' : ''; ?>">
+            <div class="dock-icon-pill"><i class="fas fa-truck-fast" aria-hidden="true"></i></div>
             <span class="dock-label-v2">Track</span>
         </a>
 
-        <!-- Menu (Hamburger) -->
-        <button id="mobile-menu-trigger-btn" onclick="toggleMobileMenuDrawer(); return false;" class="dock-item-v2">
-            <i class="fas fa-bars"></i>
+        <!-- Menu -->
+        <button id="mobile-menu-trigger-btn" type="button" data-dock-idx="4" onclick="toggleMobileMenuDrawer()" class="dock-item-v2" aria-expanded="false" aria-label="Toggle menu">
+            <div class="dock-icon-pill"><i class="fas fa-bars" aria-hidden="true"></i></div>
             <span class="dock-label-v2">Menu</span>
         </button>
     </div>
-</div>
+</nav>
+
+<script>
+    (function () {
+        const dock = document.getElementById('driyum-mobile-dock-v2');
+        const inner = document.getElementById('driyum-mobile-dock-inner-v2');
+        const pill = document.getElementById('dock-sliding-pill');
+
+        function moveDockPillTo(el, animate) {
+            if (!dock || !inner || !pill) return;
+            if (!el || inner.offsetWidth === 0) {
+                pill.style.opacity = '0';
+                return;
+            }
+            const inset = 3;
+            const targetW = Math.max(36, el.offsetWidth - inset * 2);
+            const targetX = el.offsetLeft + inset;
+
+            if (!animate) {
+                pill.style.transition = 'none';
+            }
+            pill.style.left = '0';
+            pill.style.width = targetW + 'px';
+            pill.style.transform = 'translate3d(' + targetX + 'px, 0, 0)';
+            pill.style.opacity = '1';
+
+            if (!animate) {
+                void pill.offsetWidth;
+                pill.style.transition = '';
+            }
+        }
+
+        function setDockActiveTab(idx, animate) {
+            if (!dock) return;
+            dock.querySelectorAll('.dock-item-v2').forEach((item) => item.classList.remove('active'));
+            const target = idx !== '' && idx !== null
+                ? dock.querySelector('.dock-item-v2[data-dock-idx="' + idx + '"]')
+                : null;
+            if (target) {
+                target.classList.add('active');
+                moveDockPillTo(target, animate);
+            } else {
+                moveDockPillTo(null, animate);
+            }
+        }
+
+        // Restore backdrop polarity + run pill handoff cleanly with zero visual jump
+        if (dock && inner && pill) {
+            let prevIdx = null;
+            try {
+                if (sessionStorage.getItem('driyum_dock_dark') === '1') {
+                    dock.classList.add('dock-on-dark');
+                }
+                prevIdx = sessionStorage.getItem('driyum_dock_prev');
+                sessionStorage.removeItem('driyum_dock_prev');
+            } catch (e) {}
+
+            const baseIdx = dock.getAttribute('data-base-idx') || '';
+            const currentEl = baseIdx !== '' ? dock.querySelector('.dock-item-v2[data-dock-idx="' + baseIdx + '"]') : null;
+            const prevEl = prevIdx !== null ? dock.querySelector('.dock-item-v2[data-dock-idx="' + prevIdx + '"]') : null;
+
+            if (currentEl && prevEl && prevEl !== currentEl && inner.offsetWidth > 0) {
+                moveDockPillTo(prevEl, false);
+                requestAnimationFrame(() => moveDockPillTo(currentEl, true));
+            }
+            // Note: When prevEl === currentEl or no prevIdx, pure CSS already positions #dock-sliding-pill accurately at t=0 without touching style.
+
+            // Record previous tab index + start sliding immediately on tap
+            dock.querySelectorAll('a.dock-item-v2[data-dock-idx]').forEach((link) => {
+                link.addEventListener('click', (e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    const activeNow = dock.querySelector('.dock-item-v2.active');
+                    const outgoingIdx = activeNow ? activeNow.getAttribute('data-dock-idx') : baseIdx;
+                    const nextIdx = link.getAttribute('data-dock-idx');
+                    try {
+                        if (outgoingIdx !== null && outgoingIdx !== '') {
+                            sessionStorage.setItem('driyum_dock_prev', outgoingIdx);
+                        }
+                    } catch (err) {}
+                    if (nextIdx) setDockActiveTab(nextIdx, true);
+                });
+            });
+
+            window.addEventListener('resize', () => {
+                const activeEl = dock.querySelector('.dock-item-v2.active');
+                moveDockPillTo(activeEl, false);
+                scheduleDockPolarity();
+            });
+
+            function parseDockRgba(bg) {
+                if (!bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') return null;
+                const m = bg.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+                if (!m) return null;
+                const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+                return { r: +m[1], g: +m[2], b: +m[3], a };
+            }
+
+            let dockPolarityRaf = 0;
+            function updateDockBackdropPolarity() {
+                dockPolarityRaf = 0;
+                if (!inner || inner.offsetWidth === 0 || !document.elementsFromPoint) return;
+                const rect = inner.getBoundingClientRect();
+                const y = Math.min(window.innerHeight - 2, Math.max(2, rect.top + rect.height / 2));
+                const xs = [rect.left + rect.width * 0.22, rect.left + rect.width * 0.5, rect.left + rect.width * 0.78];
+
+                let lumSum = 0;
+                for (let s = 0; s < xs.length; s++) {
+                    const stack = document.elementsFromPoint(xs[s], y);
+                    let lum = 246;
+                    for (let k = 0; k < stack.length; k++) {
+                        const el = stack[k];
+                        if (!el || dock.contains(el)) continue;
+                        const tag = el.tagName;
+                        // Ignore narrow UI controls/buttons so passing a dark cart button never flickers the dock
+                        if ((tag === 'BUTTON' || tag === 'A' || tag === 'I' || tag === 'SPAN' || tag === 'SVG') && el.offsetWidth < inner.offsetWidth * 0.7) {
+                            continue;
+                        }
+                        const st = getComputedStyle(el);
+                        if (parseFloat(st.opacity) < 0.45) continue;
+                        const c = parseDockRgba(st.backgroundColor);
+                        if (c && c.a >= 0.35) {
+                            lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+                            break;
+                        }
+                    }
+                    lumSum += lum;
+                }
+
+                const avgLum = lumSum / xs.length;
+                const currentlyDark = dock.classList.contains('dock-on-dark');
+                // 30-unit hysteresis band prevents edge flicker when scrolling near boundaries
+                const isDark = currentlyDark ? (avgLum <= 145) : (avgLum < 115);
+                if (isDark !== currentlyDark) {
+                    dock.classList.toggle('dock-on-dark', isDark);
+                }
+                try {
+                    sessionStorage.setItem('driyum_dock_dark', isDark ? '1' : '0');
+                } catch (e) {}
+            }
+
+            function scheduleDockPolarity() {
+                if (dockPolarityRaf) return;
+                dockPolarityRaf = requestAnimationFrame(updateDockBackdropPolarity);
+            }
+
+            window.addEventListener('scroll', scheduleDockPolarity, { passive: true });
+            window.addEventListener('load', updateDockBackdropPolarity);
+            window.addEventListener('pageshow', (e) => {
+                if (!e.persisted) return;
+                const baseEl = baseIdx !== '' ? dock.querySelector('.dock-item-v2[data-dock-idx="' + baseIdx + '"]') : null;
+                setDockActiveTab(baseIdx !== '' ? baseIdx : null, false);
+                if (!baseEl) moveDockPillTo(null, false);
+                updateDockBackdropPolarity();
+            });
+            updateDockBackdropPolarity();
+        }
+
+        // DEFINE TOGGLE FUNCTION IMMEDIATELY FOR DOCK & TOPBAR RELIABILITY
+        window.toggleMobileMenuDrawer = function(forceOpen) {
+            const overlay = document.getElementById('mobile-menu-overlay');
+            const drawer = document.getElementById('mobile-menu-drawer');
+            const bottomNavBtn = document.getElementById('mobile-menu-trigger-btn');
+            const topNavBtn = document.getElementById('mobile-top-menu-btn');
+
+            if (!overlay || !drawer) return;
+
+            const isHidden = overlay.classList.contains('hidden');
+            const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
+
+            if (shouldOpen && isHidden) {
+                overlay.classList.remove('hidden');
+                void overlay.offsetWidth;
+                overlay.style.opacity = '1';
+                drawer.style.transform = 'translateX(0)';
+                document.body.style.overflow = 'hidden';
+
+                setDockActiveTab('4', true);
+                if (bottomNavBtn) {
+                    bottomNavBtn.setAttribute('aria-expanded', 'true');
+                    const icon = bottomNavBtn.querySelector('i');
+                    const label = bottomNavBtn.querySelector('.dock-label-v2');
+                    if (icon) icon.className = 'fas fa-times';
+                    if (label) label.textContent = 'Close';
+                }
+                if (topNavBtn) {
+                    topNavBtn.setAttribute('aria-expanded', 'true');
+                    const topIcon = topNavBtn.querySelector('i');
+                    if (topIcon) topIcon.className = 'fas fa-times text-base';
+                }
+            } else if (!shouldOpen && !isHidden) {
+                overlay.style.opacity = '0';
+                drawer.style.transform = 'translateX(-100%)';
+                setTimeout(() => overlay.classList.add('hidden'), 300);
+                document.body.style.overflow = '';
+
+                const baseIdx = dock ? (dock.getAttribute('data-base-idx') || '') : '';
+                setDockActiveTab(baseIdx !== '' ? baseIdx : null, true);
+                if (bottomNavBtn) {
+                    bottomNavBtn.setAttribute('aria-expanded', 'false');
+                    const icon = bottomNavBtn.querySelector('i');
+                    const label = bottomNavBtn.querySelector('.dock-label-v2');
+                    if (icon) icon.className = 'fas fa-bars';
+                    if (label) label.textContent = 'Menu';
+                }
+                if (topNavBtn) {
+                    topNavBtn.setAttribute('aria-expanded', 'false');
+                    const topIcon = topNavBtn.querySelector('i');
+                    if (topIcon) topIcon.className = 'fas fa-bars text-base';
+                }
+            }
+        };
+
+        // Close drawer with Escape and support touch-tap toggle for Categories mega-menu on tablets
+        document.addEventListener('DOMContentLoaded', function() {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    const overlay = document.getElementById('mobile-menu-overlay');
+                    if (overlay && !overlay.classList.contains('hidden')) {
+                        window.toggleMobileMenuDrawer(false);
+                    }
+                    const mega = document.getElementById('desktop-categories-trigger');
+                    if (mega) mega.classList.remove('is-open');
+                }
+            });
+
+            const megaTrigger = document.getElementById('desktop-categories-trigger');
+            if (megaTrigger) {
+                const triggerLink = megaTrigger.querySelector('a');
+                if (triggerLink && window.matchMedia && window.matchMedia('(hover: none)').matches) {
+                    triggerLink.addEventListener('click', function(e) {
+                        if (!megaTrigger.classList.contains('is-open')) {
+                            e.preventDefault();
+                            megaTrigger.classList.add('is-open');
+                        }
+                    });
+                }
+                document.addEventListener('click', function(e) {
+                    if (!megaTrigger.contains(e.target)) {
+                        megaTrigger.classList.remove('is-open');
+                    }
+                });
+            }
+        });
+    })();
+</script>
 
 
 

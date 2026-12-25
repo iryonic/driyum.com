@@ -61,7 +61,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <link rel="icon" type="image/png" href="<?php echo get_url('assets/images/logo.svg'); ?>">
     <link rel="apple-touch-icon" href="<?php echo get_url('assets/images/logo.svg'); ?>">
     <link rel="shortcut icon" href="<?php echo get_url('assets/images/logo.svg'); ?>" type="image/x-icon">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="<?php echo get_url('assets/css/tailwind.min.css'); ?>?v=<?php echo @filemtime(__DIR__ . '/assets/css/tailwind.min.css') ?: 1; ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Delius&family=Figtree:wght@300..900&family=Montserrat:wght@100..900&family=Outfit:wght@100..900&display=swap" rel="stylesheet">
     <style>

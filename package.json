@@ -1,0 +1,12 @@
+{
+  "name": "driyum-storefront",
+  "private": true,
+  "description": "Production Tailwind CSS build for DRIYUM storefront & admin console",
+  "scripts": {
+    "build:css": "tailwindcss -i ./assets/css/tailwind.input.css -o ./assets/css/tailwind.min.css --minify",
+    "watch:css": "tailwindcss -i ./assets/css/tailwind.input.css -o ./assets/css/tailwind.min.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

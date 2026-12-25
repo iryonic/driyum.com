@@ -174,8 +174,10 @@ elseif ($active_cat_title) $page_title = $active_cat_title . " Collection";
 // Fragment Generators (shared across SSR and AJAX responses)
 function render_shop_heading_html(?string $search, ?string $active_cat_title): string {
     if ($search) return '&ldquo;' . htmlspecialchars($search) . '&rdquo;';
-    if ($active_cat_title) return htmlspecialchars($active_cat_title);
-    return 'Shop';
+    if (!$active_cat_title || strcasecmp($active_cat_title, 'Snacks') === 0) {
+        return 'Sna<span class="text-[#24B25D]">c</span>ks';
+    }
+    return htmlspecialchars($active_cat_title);
 }
 
 function render_shop_filter_pills_html(string $sort, bool $only_deals, bool $only_in_stock, ?string $search): string {
@@ -550,10 +552,9 @@ if ($is_ajax) {
         <div class="container mx-auto px-4 lg:px-8 max-w-8xl py-3.5 sm:py-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <h1 id="shop-heading-title" class="!text-xl sm:!text-2xl font-heading font-bold text-slate-900 tracking-tight truncate">
-                    Sna<span style="color: var(--color-primary);">c</span>ks
+                    <h1 id="shop-heading-title" class="!text-2xl sm:!text-5xl  font-heading font-bold text-slate-900 tracking-tight truncate">
+                        <?php echo render_shop_heading_html($search, $active_cat_title); ?>
                     </h1>
-                  
                 </div>
 
                 <a id="shop-reset-link" href="<?php echo get_url('shop'); ?>" class="shop-ajax-link text-xs font-semibold text-[#004F42] hover:underline shrink-0 <?php echo $has_active_filters ? '' : 'hidden'; ?>">
@@ -569,13 +570,13 @@ if ($is_ajax) {
     </div>
 
     <!-- MOBILE SWIGGY VISUAL CATEGORY THUMBNAIL STRIP -->
-    <div class="md:hidden sticky top-16 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
+    <div class="md:hidden  z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
         <nav id="shop-mobile-cats-nav" class="flex items-stretch gap-2.5 px-4 pt-2.5 overflow-x-auto no-scrollbar" aria-label="Categories">
             <?php echo render_mobile_cats_inner_html($cat_slug, $featured_count, $featured_thumb, $categories); ?>
         </nav>
     </div>
 
-    <main class="container mx-auto px-4 lg:px-8 py-6 sm:py-8 pb-20 max-w-7xl">
+    <main class="container mx-auto px-4 lg:px-8 py-6 sm:py-8 pb-20 max-w-8xl">
         <div class="flex flex-col md:flex-row gap-6 lg:gap-8 items-start">
 
             <!-- DESKTOP & TABLET SWIGGY VISUAL CATEGORY RAIL -->
@@ -628,14 +629,12 @@ if ($is_ajax) {
                     if (!data || !data.success) throw new Error('Invalid shop payload');
 
                     const headingEl = document.getElementById('shop-heading-title');
-                    const countEl = document.getElementById('shop-count-badge');
                     const resetEl = document.getElementById('shop-reset-link');
                     const pillsEl = document.getElementById('shop-filter-pills');
                     const mobCatsEl = document.getElementById('shop-mobile-cats-nav');
                     const deskCatsEl = document.getElementById('shop-desktop-cats-nav');
 
                     if (headingEl) headingEl.innerHTML = data.heading_html;
-                    if (countEl) countEl.textContent = data.count_label;
                     if (resetEl) resetEl.classList.toggle('hidden', !data.has_active_filters);
                     if (pillsEl) pillsEl.innerHTML = data.filter_pills_html;
                     if (mobCatsEl) mobCatsEl.innerHTML = data.mobile_cats_html;

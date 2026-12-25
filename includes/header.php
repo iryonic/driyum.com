@@ -42,9 +42,14 @@
     <!-- Global SEO tags are handled in head.php -->
     <?php
     // Header specific logic if needed
+    $show_preloader = empty($_SESSION['driyum_preloader_shown']);
+    if ($show_preloader && session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['driyum_preloader_shown'] = true;
+    }
     ?>
 
-    <!-- ULTRA FUN PREMIUM PRELOADER -->
+    <?php if ($show_preloader): ?>
+    <!-- ULTRA FUN PREMIUM PRELOADER (Once Per Session) -->
     <style>
         #premium-preloader {
             position: fixed;
@@ -182,58 +187,72 @@
     </div>
 
     <script>
-        const messages = [
-            "Waking up the fruits...",
-            "Measuring the crunch level...",
-            "Adding a pinch of Kashmir...",
-            "Testing for deliciousness...",
-            "Almost flavor-ready!"
-        ];
-        let msgIndex = 0;
-        const msgEl = document.getElementById('loader-msg');
-        
-        const cycleText = setInterval(() => {
-            if(msgEl) {
-                msgEl.classList.add('blur');
-                setTimeout(() => {
-                    msgIndex = (msgIndex + 1) % messages.length;
-                    msgEl.innerText = messages[msgIndex];
-                    msgEl.classList.remove('blur');
-                }, 300);
-            }
-        }, 1200);
-
-        // Create subtle sparkles
-        const sparkleWrap = document.getElementById('sparkle-wrap');
-        if(sparkleWrap) {
-            for(let i=0; i<30; i++) {
-                const sparkle = document.createElement('div');
-                sparkle.style.position = 'absolute';
-                sparkle.style.width = '2px';
-                sparkle.style.height = '2px';
-                sparkle.style.background = '#19DC7E';
-                sparkle.style.borderRadius = '50%';
-                sparkle.style.left = Math.random() * 100 + '%';
-                sparkle.style.top = Math.random() * 100 + '%';
-                sparkle.style.opacity = Math.random();
-                sparkle.style.animation = `pulse ${1 + Math.random() * 2}s infinite alternate`;
-                sparkleWrap.appendChild(sparkle);
-            }
-        }
-
-        function hidePreloader() {
+        (function() {
             const preloader = document.getElementById('premium-preloader');
-            if (preloader && !preloader.dataset.hidden) {
-                clearInterval(cycleText);
-                preloader.dataset.hidden = true;
-                preloader.classList.add('hide');
-                setTimeout(() => preloader.remove(), 700);
+            try {
+                if (sessionStorage.getItem('driyum_preloader_seen') === '1') {
+                    if (preloader) preloader.remove();
+                    return;
+                }
+                sessionStorage.setItem('driyum_preloader_seen', '1');
+            } catch (e) {}
+
+            const messages = [
+                "Waking up the fruits...",
+                "Measuring the crunch level...",
+                "Adding a pinch of Kashmir...",
+                "Testing for deliciousness...",
+                "Almost flavor-ready!"
+            ];
+            let msgIndex = 0;
+            const msgEl = document.getElementById('loader-msg');
+
+            const cycleText = setInterval(() => {
+                if (msgEl) {
+                    msgEl.classList.add('blur');
+                    setTimeout(() => {
+                        msgIndex = (msgIndex + 1) % messages.length;
+                        msgEl.innerText = messages[msgIndex];
+                        msgEl.classList.remove('blur');
+                    }, 300);
+                }
+            }, 1200);
+
+            // Create subtle sparkles
+            const sparkleWrap = document.getElementById('sparkle-wrap');
+            if (sparkleWrap) {
+                for (let i = 0; i < 30; i++) {
+                    const sparkle = document.createElement('div');
+                    sparkle.style.position = 'absolute';
+                    sparkle.style.width = '2px';
+                    sparkle.style.height = '2px';
+                    sparkle.style.background = '#19DC7E';
+                    sparkle.style.borderRadius = '50%';
+                    sparkle.style.left = Math.random() * 100 + '%';
+                    sparkle.style.top = Math.random() * 100 + '%';
+                    sparkle.style.opacity = Math.random();
+                    sparkle.style.animation = `pulse ${1 + Math.random() * 2}s infinite alternate`;
+                    sparkleWrap.appendChild(sparkle);
+                }
             }
-        }
-        
-        window.addEventListener('load', hidePreloader);
-        setTimeout(hidePreloader, 4500); 
+
+            function hidePreloader() {
+                if (preloader && !preloader.dataset.hidden) {
+                    clearInterval(cycleText);
+                    preloader.dataset.hidden = '1';
+                    preloader.classList.add('hide');
+                    setTimeout(() => preloader.remove(), 700);
+                }
+            }
+
+            window.addEventListener('load', hidePreloader);
+            window.addEventListener('pageshow', function(e) {
+                if (e.persisted) hidePreloader();
+            });
+            setTimeout(hidePreloader, 4500);
+        })();
     </script>
+    <?php endif; ?>
 
     <!-- INFINITE MARQUEE -->
     <div class="text-white overflow-hidden py-1.5 md:py-2.5 relative z-[40] border-b border-[#19DC7E]/30 font-cute" style="background-color: <?php echo $announcement_bg; ?>;">

@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>500 - System Overheated | DRIYUM</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&family=Figtree:wght@300..900&display=swap" rel="stylesheet">
     <?php
     require_once 'config/database.php';
     require_once 'includes/functions.php';
     ?>
     <base href="<?php echo get_url(''); ?>">
+    <link rel="stylesheet" href="<?php echo get_url('assets/css/tailwind.min.css'); ?>?v=<?php echo @filemtime(__DIR__ . '/assets/css/tailwind.min.css') ?: 1; ?>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&family=Figtree:wght@300..900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Figtree', sans-serif; cursor: none; }
         .crimson-pro { font-family: 'Montserrat', sans-serif; }
