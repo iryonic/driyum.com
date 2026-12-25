@@ -3,19 +3,73 @@ session_start();
 require_once 'config/database.php';
 require_once 'includes/functions.php';
 
-// Get Order Details from URL
-$order_id = $_GET['id'] ?? 'N/A';
-$order_num = $_GET['num'] ?? 'N/A';
-$order = fetch_one("SELECT * FROM orders WHERE id = ?", [$order_id]);
-$shipping_method = null;
-if ($order && !empty($order['shipping_method_id'])) {
-    $shipping_method = fetch_one("SELECT * FROM shipping_methods WHERE id = ?", [$order['shipping_method_id']]);
+$req_id = (int)($_GET['id'] ?? 0);
+$req_num = sanitize_input($_GET['num'] ?? '');
+
+$order = null;
+if ($req_id > 0) {
+    $order = fetch_one("SELECT * FROM orders WHERE id = ?", [$req_id]);
+} elseif ($req_num !== '') {
+    $order = fetch_one("SELECT * FROM orders WHERE order_number = ?", [$req_num]);
 }
 
-// Fetch Order Items for GA4
+$shipping_method = null;
 $order_items = [];
+
 if ($order) {
-    $order_items = fetch_all("SELECT oi.*, p.name as product_name, p.category_id FROM order_items oi JOIN products p ON oi.product_id = p.id WHERE order_id = ?", [$order['id']]);
+    if (!empty($order['shipping_method_id'])) {
+        $shipping_method = fetch_one("SELECT * FROM shipping_methods WHERE id = ?", [$order['shipping_method_id']]);
+    }
+    $order_items = fetch_all(
+        "SELECT oi.*, COALESCE(p.name, 'Driyum Pack') AS product_name, p.image
+         FROM order_items oi
+         LEFT JOIN products p ON oi.product_id = p.id
+         WHERE oi.order_id = ?",
+        [$order['id']]
+    );
+}
+
+$order_display_num = $order['order_number'] ?? ($req_num !== '' && $req_num !== 'N/A' ? $req_num : '');
+$track_target = $order_display_num !== '' ? $order_display_num : ($req_id > 0 ? (string)$req_id : '');
+$track_url = get_url('track') . ($track_target !== '' ? '?id=' . urlencode($track_target) : '');
+
+// Estimated Delivery Window
+$created_at = $order && !empty($order['created_at']) ? strtotime($order['created_at']) : time();
+$min_days = 4;
+$max_days = 6;
+
+if ($order) {
+    $address_data = json_decode((string)($order['shipping_address'] ?? ''), true);
+    $pincode = is_array($address_data) ? ($address_data['zip'] ?? '') : '';
+    $zone = $pincode !== '' ? get_shipping_zone($pincode) : null;
+
+    if ($zone && ((int)($zone['min_days'] ?? 0) > 0 || (int)($zone['max_days'] ?? 0) > 0)) {
+        $min_days = (int)($zone['min_days'] ?: 4);
+        $max_days = (int)($zone['max_days'] ?: 6);
+    } elseif ($shipping_method) {
+        $min_days = (int)($shipping_method['min_days'] ?: 4);
+        $max_days = (int)($shipping_method['max_days'] ?: 6);
+    }
+}
+
+$min_date = date('M j', strtotime("+$min_days days", $created_at));
+$max_date = date('M j', strtotime("+$max_days days", $created_at));
+$eta_label = ($min_date === $max_date) ? $min_date : "$min_date – $max_date";
+
+$is_cod = $order && strtolower((string)($order['payment_method'] ?? '')) === 'cod';
+$payment_label = $is_cod ? 'Cash on Delivery' : 'Paid Online';
+
+$support_email = get_setting('support_email', 'contact@driyum.com');
+$first_name = '';
+$can_personalize = $order && (
+    ($req_num !== '' && strcasecmp($req_num, (string)$order['order_number']) === 0) ||
+    (is_logged_in() && !empty($order['user_id']) && (int)$order['user_id'] === (int)$_SESSION['user_id'])
+);
+if ($can_personalize && !empty($order['shipping_address'])) {
+    $addr = json_decode((string)$order['shipping_address'], true);
+    if (is_array($addr) && !empty($addr['first_name'])) {
+        $first_name = trim((string)$addr['first_name']);
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -30,247 +84,267 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 })(window,document,'script','dataLayer','GTM-T3LPLX64');</script>
 <!-- End Google Tag Manager -->
 
-    <?php 
-    $page_title = 'Order Confirmed - Driyum';
-    include 'includes/head.php'; 
+    <?php
+    $page_title = 'Order Confirmed';
+    $page_description = 'Your Driyum order is confirmed and being packed fresh.';
+    include 'includes/head.php';
     ?>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
-        .premium-success-card {
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.5);
-            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.1);
+        @keyframes card-enter {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
         }
-        .success-icon-wrap {
-            background: linear-gradient(135deg, #19DC7E, #14B86A);
-            box-shadow: 0 10px 30px rgba(25, 220, 126, 0.3);
+        @keyframes draw-ring {
+            from { stroke-dashoffset: 100; }
+            to { stroke-dashoffset: 0; }
         }
-        @keyframes float-gentle {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-10px); }
+        @keyframes fill-emblem {
+            0% { transform: scale(0.84); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
         }
-        .anim-float { animation: float-gentle 4s ease-in-out infinite; }
-        
-        /* Particle Background */
-        #success-particles {
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 1;
+        @keyframes draw-check {
+            0% { stroke-dashoffset: 100; }
+            100% { stroke-dashoffset: 0; }
+        }
+        @keyframes settle-emblem {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        .success-enter {
+            animation: card-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .check-emblem {
+            animation: settle-emblem 0.4s cubic-bezier(0.22, 1, 0.36, 1) 1.05s both;
+        }
+        .check-ring {
+            stroke-dasharray: 100;
+            stroke-dashoffset: 100;
+            animation: draw-ring 0.55s cubic-bezier(0.65, 0, 0.35, 1) 0.15s forwards;
+        }
+        .check-fill {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: fill-emblem 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.52s both;
+        }
+        .check-stroke {
+            stroke-dasharray: 100;
+            stroke-dashoffset: 100;
+            animation: draw-check 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.68s forwards;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .success-enter, .check-emblem, .check-ring, .check-fill, .check-stroke {
+                animation: none !important;
+                opacity: 1 !important;
+                transform: none !important;
+                stroke-dashoffset: 0 !important;
+            }
         }
     </style>
 </head>
-<body class="bg-[#FFFEDC] min-h-screen flex items-center justify-center p-4 md:p-8 overflow-x-hidden selection:bg-[#19DC7E]/20">
+<body class="bg-[#FAF9F2] text-slate-900 font-sans antialiased min-h-screen flex items-center justify-center p-4 sm:p-6">
 
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T3LPLX64"
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 
-    <!-- ATMOSPHERIC LAYERS -->
-    <div class="fixed inset-0 pointer-events-none z-0 opacity-[0.05]" style="background-image: url('https://www.transparenttextures.com/patterns/carbon-fibre.png');"></div>
-    <div class="fixed top-[-20%] left-[-10%] w-[60%] h-[60%] bg-[#19DC7E]/10 rounded-full blur-[120px] pointer-events-none animate-pulse"></div>
-    <div class="fixed bottom-[-20%] right-[-10%] w-[60%] h-[60%] bg-[#FFD700]/10 rounded-full blur-[120px] pointer-events-none animate-pulse" style="animation-delay: 2s"></div>
+    <main class="w-full max-w-lg flex flex-col items-center">
+        <!-- Brand Anchor -->
+        <a href="<?php echo get_url(''); ?>" class="mb-6" aria-label="Driyum Home">
+            <img src="<?php echo get_url('assets/images/logo.svg'); ?>" alt="Driyum" class="w-24">
+        </a>
 
-    <div class="max-w-2xl w-full relative z-10 flex flex-col items-center">
-        
-        <!-- Celebration Emojis -->
-        <div class="absolute -top-12 -left-8 text-5xl md:text-7xl anim-float" style="animation-delay: 0.5s">🥨</div>
-        <div class="absolute -top-20 -right-4 text-5xl md:text-7xl anim-float" style="animation-delay: 1.5s">✨</div>
-        <div class="absolute bottom-10 -right-12 text-5xl md:text-7xl anim-float hidden md:block" style="animation-delay: 2.5s">🎁</div>
+        <!-- Confirmation Card -->
+        <section class="success-enter w-full bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
 
-        <!-- Main Confirmation Card -->
-        <div class="premium-success-card w-full rounded-[3.5rem] p-8 md:p-14 text-center relative overflow-hidden anim-up">
-            
-            <!-- Confetti Cannon Decor -->
-            <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#19DC7E]/30 to-transparent"></div>
+            <!-- Celebration Header -->
+            <div class="text-center">
+                <div class="check-emblem w-20 h-20 mx-auto mb-5 flex items-center justify-center" role="img" aria-label="Order confirmed">
+                    <svg class="w-20 h-20" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                        <circle cx="32" cy="32" r="28" stroke="#19DC7E" stroke-opacity="0.22" stroke-width="3"/>
+                        <circle class="check-fill" cx="32" cy="32" r="25" fill="#004F42"/>
+                        <circle class="check-ring" cx="32" cy="32" r="28" pathLength="100" transform="rotate(-90 32 32)" stroke="#19DC7E" stroke-width="3" stroke-linecap="round"/>
+                        <path class="check-stroke" d="M21 33.5L28.5 41L44 24.5" pathLength="100" stroke="#19DC7E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
 
-            <div class="success-icon-wrap w-24 h-24 rounded-[30%] flex items-center justify-center text-white text-5xl mx-auto mb-10 transform -rotate-12 hover:rotate-0 transition-transform duration-500">
-                <i class="fas fa-check"></i>
+                <h1 class="!text-2xl sm:!text-3xl font-cute font-bold text-slate-900 tracking-tight">
+                    <?php echo $first_name !== '' ? 'Yay, ' . htmlspecialchars($first_name) . ' — Order Confirmed' : 'Yay, Order Confirmed'; ?>
+                </h1>
+
+                <p class="text-sm text-slate-500 mt-1.5">
+                    Your Driyum goodies are queued for fresh packing.
+                </p>
+
+                <?php if ($order_display_num !== ''): ?>
+                    <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                        <button type="button"
+                                onclick="copyOrderNumber(this)"
+                                data-order="<?php echo htmlspecialchars($order_display_num); ?>"
+                                class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#f6f7f5] hover:bg-emerald-50 border border-slate-200/80 text-xs font-mono font-bold text-slate-800 transition-colors cursor-pointer">
+                            <span>#<?php echo htmlspecialchars($order_display_num); ?></span>
+                            <i class="fas fa-copy text-[11px] text-slate-400" aria-hidden="true"></i>
+                        </button>
+                        <?php if ($order): ?>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/70 text-xs font-semibold text-[#004F42] tabular-nums">
+                                <i class="fas <?php echo $is_cod ? 'fa-truck-fast' : 'fa-circle-check'; ?> text-[11px]" aria-hidden="true"></i>
+                                <span><?php echo htmlspecialchars($payment_label); ?> &middot; ₹<?php echo number_format((float)$order['total']); ?></span>
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
             </div>
 
-            <h1 class="text-4xl md:text-6xl font-cute font-black text-[#111827] mb-4 tracking-tight">You're Awesome!</h1>
-            <p class="text-lg md:text-xl text-gray-500 font-sans mb-10 max-w-md mx-auto leading-relaxed">
-                Order <span class="text-[#004F42] font-black underline decoration-[#19DC7E] decoration-4 underline-offset-4">#<?php echo $order ? $order['order_number'] : $order_num; ?></span> is officially on its way to your cravings.
-            </p>
-
-            <!-- Delivery Tracker Visual -->
-            <div class="bg-[#004F42]/5 border border-[#004F42]/10 rounded-[2.5rem] p-8 mb-10 text-left relative overflow-hidden">
-                <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-8">
+            <!-- Delivery Journey Strip -->
+            <div class="mt-7 p-4 sm:p-5 rounded-xl bg-[#f6f7f5] border border-slate-200/80">
+                <div class="flex items-center justify-between gap-2 mb-4">
                     <div>
-                        <span class="text-[10px] font-black uppercase tracking-[0.2em] text-[#004F42]/60 block mb-1">Estimated Delivery</span>
-                        <h3 class="text-2xl font-heading font-black text-[#004F42]">
-                            <?php 
-                                $created_at = $order ? strtotime($order['created_at']) : time();
-                                $min_days = 4;
-                                $max_days = 6;
-
-                                if ($order) {
-                                    $address_data = json_decode($order['shipping_address'], true);
-                                    $pincode = $address_data['zip'] ?? '';
-                                    $zone = get_shipping_zone($pincode);
-                                    
-                                    if ($shipping_method) {
-                                        $min_days = ($zone && ($zone['min_days'] > 0 || $zone['max_days'] > 0)) ? $zone['min_days'] : ($shipping_method['min_days'] ?: 4);
-                                        $max_days = ($zone && ($zone['min_days'] > 0 || $zone['max_days'] > 0)) ? $zone['max_days'] : ($shipping_method['max_days'] ?: 6);
-                                    } elseif ($zone) {
-                                        $min_days = $zone['min_days'] > 0 ? $zone['min_days'] : 4;
-                                        $max_days = $zone['max_days'] > 0 ? $zone['max_days'] : 6;
-                                    }
-                                }
-
-                                $min_date = date('M j', strtotime("+$min_days days", $created_at));
-                                $max_date = date('M j', strtotime("+$max_days days", $created_at));
-
-                                echo ($min_date === $max_date) ? $min_date : "$min_date - $max_date";
-                            ?>
-                        </h3>
+                        <span class="block text-xs font-medium text-slate-500">Estimated Delivery</span>
+                        <span class="text-base sm:text-lg font-heading font-bold text-slate-900 tabular-nums"><?php echo htmlspecialchars($eta_label); ?></span>
                     </div>
-                    <div class="px-4 py-2 bg-[#19DC7E]/10 rounded-full border border-[#19DC7E]/20">
-                        <span class="text-[10px] font-black text-[#14B86A] uppercase tracking-wider flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-[#14B86A] animate-pulse"></span>
-                            Shipment Originating
-                        </span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 text-xs font-semibold text-[#004F42]">
+                        <i class="fas fa-box-open text-[11px] text-[#19DC7E]" aria-hidden="true"></i>
+                        <span>Order Placed</span>
+                    </span>
+                </div>
+
+                <!-- 4-Step Track -->
+                <div class="relative pt-1">
+                    <div class="grid grid-cols-4 gap-2 text-center relative z-10">
+                        <div class="flex flex-col items-center gap-1.5">
+                            <span class="w-7 h-7 rounded-full bg-[#004F42] text-[#19DC7E] flex items-center justify-center text-[11px]">
+                                <i class="fas fa-check" aria-hidden="true"></i>
+                            </span>
+                            <span class="text-[11px] font-semibold text-[#004F42]">Placed</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1.5">
+                            <span class="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center text-[11px]">
+                                <i class="fas fa-box" aria-hidden="true"></i>
+                            </span>
+                            <span class="text-[11px] font-medium text-slate-400">Packing</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1.5">
+                            <span class="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center text-[11px]">
+                                <i class="fas fa-truck-fast" aria-hidden="true"></i>
+                            </span>
+                            <span class="text-[11px] font-medium text-slate-400">Shipped</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1.5">
+                            <span class="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center text-[11px]">
+                                <i class="fas fa-face-smile" aria-hidden="true"></i>
+                            </span>
+                            <span class="text-[11px] font-medium text-slate-400">Delivered</span>
+                        </div>
+                    </div>
+                    <div class="absolute top-[18px] left-[12.5%] right-[12.5%] h-0.5 bg-slate-200 -z-0">
+                        <div class="h-full w-[16%] bg-[#19DC7E] rounded-full"></div>
                     </div>
                 </div>
-
-                <!-- Tracker Line -->
-                <div class="relative h-2.5 w-full bg-[#004F42]/10 rounded-full mb-3 overflow-hidden">
-                    <div class="absolute top-0 left-0 h-full bg-[#19DC7E] w-[15%] rounded-full shadow-[0_0_15px_rgba(25,220,126,0.6)]"></div>
-                </div>
-                <div class="grid grid-cols-4 text-[9px] font-black uppercase tracking-widest text-[#004F42]/40">
-                    <span class="text-[#14B86A]">Placed</span>
-                    <span class="text-center">Confirmed</span>
-                    <span class="text-center">Shipped</span>
-                    <span class="text-right">Delivered</span>
-                </div>
             </div>
 
-            <!-- Action Buttons -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <a href="track.php?id=<?php echo $order_id; ?>" class="group flex items-center justify-between bg-[#111827] text-white p-5 rounded-[20px] hover:bg-[#19DC7E] hover:text-black transition-all shadow-xl hover:-translate-y-1">
-                    <span class="font-black uppercase tracking-widest text-xs">Live Tracking</span>
-                    <i class="fas fa-location-arrow group-hover:rotate-45 transition-transform"></i>
+            <!-- Ordered Snacks Chips (when order items loaded) -->
+            <?php if (!empty($order_items)): ?>
+                <div class="mt-4 pt-4 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <?php foreach (array_slice($order_items, 0, 4) as $oi): ?>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-xs text-slate-700">
+                                <span class="font-medium truncate max-w-[150px]"><?php echo htmlspecialchars($oi['product_name']); ?></span>
+                                <span class="text-slate-400 tabular-nums">&times;<?php echo (int)$oi['quantity']; ?></span>
+                            </span>
+                        <?php endforeach; ?>
+                        <?php if (count($order_items) > 4): ?>
+                            <span class="text-xs font-semibold text-slate-400">+<?php echo count($order_items) - 4; ?> more</span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <!-- Actions -->
+            <div class="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <a href="<?php echo htmlspecialchars($track_url); ?>"
+                   class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-[#004F42] hover:bg-[#003b31] text-white text-sm font-semibold transition-colors">
+                    <i class="fas fa-location-dot text-xs text-[#19DC7E]" aria-hidden="true"></i>
+                    <span>Track Order</span>
                 </a>
-                <a href="<?php echo get_url('index'); ?>" class="group flex items-center justify-between bg-white border-2 border-gray-100 text-gray-900 p-5 rounded-[20px] hover:border-[#F67E42] hover:text-[#F67E42] transition-all shadow-sm hover:-translate-y-1">
-                    <span class="font-black uppercase tracking-widest text-xs">Keep Browsing</span>
-                    <i class="fas fa-shopping-bag group-hover:scale-110 transition-transform"></i>
+                <a href="<?php echo get_url('shop'); ?>"
+                   class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 text-sm font-semibold transition-colors">
+                    <i class="fas fa-bag-shopping text-xs text-[#004F42]" aria-hidden="true"></i>
+                    <span>Keep Shopping</span>
                 </a>
             </div>
+        </section>
 
-            <!-- Share the Joy -->
-            <div class="mt-8 md:mt-12 pt-6 md:pt-8 border-t border-gray-100 flex flex-col items-center gap-4">
-                <span class="text-[10px] font-black uppercase tracking-[0.3em] text-gray-400">Share the crunch</span>
-                <div class="flex gap-4">
-                    <a href="#" class="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-[#1877F2] hover:text-white transition-all"><i class="fab fa-facebook-f"></i></a>
-                    <a href="#" class="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-[#E1306C] hover:text-white transition-all"><i class="fab fa-instagram"></i></a>
-                    <a href="#" class="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-[#25D366] hover:text-white transition-all"><i class="fab fa-whatsapp"></i></a>
-                </div>
-            </div>
-
+        <!-- Quiet Footer Line -->
+        <div class="mt-6 text-center text-xs text-slate-500">
+            <span>Need help? <a href="mailto:<?php echo htmlspecialchars($support_email); ?>" class="font-semibold text-slate-700 hover:text-[#004F42] underline"><?php echo htmlspecialchars($support_email); ?></a></span>
         </div>
-
-        <!-- Support Badge -->
-        <div class="mt-8 md:mt-10 flex items-center gap-4 px-6 py-3 bg-white/40 backdrop-blur-md rounded-full border border-white/50 anim-up-delayed">
-            <div class="w-8 h-8 rounded-full bg-[#004F42] flex items-center justify-center text-white text-[10px]">
-                <i class="fas fa-headset"></i>
-            </div>
-            <p class="text-[10px] md:text-[11px] font-bold text-[#004F42]/70 uppercase tracking-widest">
-                Need help? <a href="mailto:support@driyum.com" class="text-[#004F42] underline font-black">Talk to us</a>
-            </p>
-        </div>
-        
-    </div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <script>
-        function triggerConfetti() {
-            if (typeof confetti === 'undefined') {
-                console.error('Confetti library not loaded');
-                return;
-            }
+        function burstConfetti() {
+            if (typeof confetti === 'undefined') return;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-            // Celebration Firework - Progressive Burst
-            const duration = 5000;
-            const animationEnd = Date.now() + duration;
-            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 1000 };
-
-            function randomInRange(min, max) {
-                return Math.random() * (max - min) + min;
-            }
-
-            const interval = setInterval(function() {
-                const timeLeft = animationEnd - Date.now();
-
-                if (timeLeft <= 0) {
-                    return clearInterval(interval);
-                }
-
-                const particleCount = 20 * (timeLeft / duration);
-                
-                // since particles fall down, start a bit higher than random
-                confetti(Object.assign({}, defaults, { 
-                    particleCount, 
-                    origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.1 },
-                    colors: ['#19DC7E', '#FFD700', '#F67E42']
-                }));
-                confetti(Object.assign({}, defaults, { 
-                    particleCount, 
-                    origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.1 },
-                    colors: ['#19DC7E', '#FF3E3E', '#F67E42']
-                }));
-            }, 250);
-
-            // Initial Cannon Blast
+            const colors = ['#004F42', '#19DC7E', '#F67E42', '#FBBF24'];
             confetti({
-                particleCount: 150,
-                spread: 70,
-                origin: { y: 0.6 },
-                zIndex: 1000,
-                colors: ['#19DC7E', '#FFD700', '#F67E42', '#ffffff']
+                particleCount: 75,
+                spread: 68,
+                origin: { y: 0.58 },
+                colors,
+                zIndex: 1000
             });
-
-            // Delayed Side Blasts
             setTimeout(() => {
                 confetti({
-                    particleCount: 80,
+                    particleCount: 36,
                     angle: 60,
-                    spread: 55,
-                    origin: { x: 0, y: 0.6 },
-                    zIndex: 1000,
-                    colors: ['#19DC7E', '#FFD700']
+                    spread: 50,
+                    origin: { x: 0.1, y: 0.65 },
+                    colors,
+                    zIndex: 1000
                 });
                 confetti({
-                    particleCount: 80,
+                    particleCount: 36,
                     angle: 120,
-                    spread: 55,
-                    origin: { x: 1, y: 0.6 },
-                    zIndex: 1000,
-                    colors: ['#19DC7E', '#FF3E3E']
+                    spread: 50,
+                    origin: { x: 0.9, y: 0.65 },
+                    colors,
+                    zIndex: 1000
                 });
-            }, 600);
+            }, 220);
         }
 
-        window.addEventListener('load', function() {
-            // GA4 Purchase Event
-            <?php if($order && !empty($order_items)): ?>
+        function copyOrderNumber(btn) {
+            const num = btn.getAttribute('data-order');
+            if (!num || !navigator.clipboard) return;
+            navigator.clipboard.writeText('#' + num).then(() => {
+                const icon = btn.querySelector('i');
+                if (!icon) return;
+                icon.className = 'fas fa-check text-[11px] text-[#004F42]';
+                setTimeout(() => {
+                    icon.className = 'fas fa-copy text-[11px] text-slate-400';
+                }, 1500);
+            }).catch(() => {});
+        }
+
+        window.addEventListener('load', () => {
+            <?php if ($order && !empty($order_items)): ?>
             window.dataLayer = window.dataLayer || [];
             window.dataLayer.push({ ecommerce: null });
             window.dataLayer.push({
-                event: "purchase",
+                event: 'purchase',
                 ecommerce: {
-                    transaction_id: "<?php echo $order['order_number']; ?>",
-                    value: <?php echo (float)$order['total_amount']; ?>,
+                    transaction_id: <?php echo json_encode((string)$order['order_number']); ?>,
+                    value: <?php echo (float)$order['total']; ?>,
                     tax: 0,
-                    shipping: <?php echo (float)$order['shipping_cost']; ?>,
-                    currency: "INR",
-                    coupon: "<?php echo $order['coupon_code'] ?? ''; ?>",
+                    shipping: <?php echo (float)($order['shipping_cost'] ?? 0); ?>,
+                    currency: 'INR',
                     items: [
-                        <?php foreach($order_items as $item): ?>
+                        <?php foreach ($order_items as $item): ?>
                         {
-                            item_id: "<?php echo $item['product_id']; ?>",
-                            item_name: "<?php echo addslashes($item['product_name']); ?>",
+                            item_id: <?php echo json_encode((string)$item['product_id']); ?>,
+                            item_name: <?php echo json_encode((string)$item['product_name']); ?>,
                             price: <?php echo (float)$item['price']; ?>,
                             quantity: <?php echo (int)$item['quantity']; ?>
                         },
@@ -280,11 +354,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             });
             <?php endif; ?>
 
-            triggerConfetti();
+            setTimeout(burstConfetti, 650);
         });
-        
-        // Secondary trigger for safety
-        setTimeout(triggerConfetti, 1000);
     </script>
 
 </body>

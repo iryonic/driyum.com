@@ -14,6 +14,7 @@ $conn = get_db_connection();
 
 // Calculate Subtotal and Validate Stock
 $subtotal = 0;
+$total_qty = 0;
 $has_stock_error = false;
 $ids_arr = array_keys($_SESSION['cart']);
 
@@ -40,7 +41,7 @@ while($row = $products_result->fetch_assoc()) {
             unset($_SESSION['cart'][$row['id']]);
             continue; // Skip item if out of stock
         }
-        $stock_warning = '<p class="text-[9px] font-black text-amber-500 uppercase tracking-tighter mt-0.5">⚠️ Only ' . $stock . ' left in stock</p>';
+        $stock_warning = '<p class="text-[11px] font-semibold text-amber-600 mt-0.5"><i class="fas fa-circle-exclamation mr-1" aria-hidden="true"></i>Only ' . $stock . ' left</p>';
         $has_stock_error = true;
     }
 
@@ -48,30 +49,33 @@ while($row = $products_result->fetch_assoc()) {
     $row['line_subtotal'] = $row['price'] * $qty;
     $products_data[$row['id']] = $row;
     $subtotal += $row['line_subtotal'];
-    
+    $total_qty += $qty;
+
+    $img_src = htmlspecialchars(get_product_image_url($row['image']), ENT_QUOTES, 'UTF-8');
+    $fallback_src = htmlspecialchars(get_url('assets/images/placeholder.png'), ENT_QUOTES, 'UTF-8');
+    $safe_name = htmlspecialchars($row['name'], ENT_QUOTES, 'UTF-8');
+
     // Generate HTML for each item
     $items_html .= '
-    <div class="flex gap-4 items-center group mb-4">
-        <div class="w-16 h-16 bg-gray-50 rounded-2xl border border-gray-100 p-1 flex-shrink-0 relative overflow-hidden">
-            <img src="' . get_url(ltrim($row['image'], './')) . '" class="w-full h-full object-contain rounded-xl group-hover:scale-110 transition">
+    <div class="flex gap-3.5 items-center py-3 first:pt-0 last:pb-0">
+        <div class="w-14 h-14 bg-slate-50 rounded-xl border border-slate-200/70 p-1 flex-shrink-0 overflow-hidden">
+            <img src="' . $img_src . '" onerror="this.src=\'' . $fallback_src . '\'" class="w-full h-full object-contain rounded-lg" alt="' . $safe_name . '">
         </div>
-        <div class="flex-1">
-            <h4 class="font-bold text-sm text-gray-800 line-clamp-1 font-heading">' . $row['name'] . '</h4>
-            <div class="flex items-center gap-2 mt-1">
-                <div class="flex items-center bg-gray-50 rounded-lg p-0.5 border border-gray-100">
-                    <button onclick="updateCheckoutQty(' . $row['id'] . ', ' . ($qty - 1) . ')" class="w-5 h-5 flex items-center justify-center text-[8px] text-gray-400 hover:text-black transition">-</button>
-                    <span class="text-[10px] font-black w-5 text-center">' . $qty . '</span>
-                    <button onclick="updateCheckoutQty(' . $row['id'] . ', ' . ($qty + 1) . ')" class="w-5 h-5 flex items-center justify-center text-[8px] text-gray-400 hover:text-black transition">+</button>
+        <div class="flex-1 min-w-0">
+            <h4 class="font-heading font-semibold text-xs sm:text-sm text-slate-900 truncate">' . $safe_name . '</h4>
+            <div class="flex items-center gap-2 mt-1.5">
+                <div class="inline-flex items-center bg-slate-50 rounded-lg border border-slate-200/80 overflow-hidden">
+                    <button type="button" onclick="updateCheckoutQty(' . (int)$row['id'] . ', ' . ($qty - 1) . ')" class="w-6 h-6 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition-colors cursor-pointer" aria-label="Decrease quantity">-</button>
+                    <span class="text-xs font-bold text-slate-800 w-6 text-center tabular-nums">' . (int)$qty . '</span>
+                    <button type="button" onclick="updateCheckoutQty(' . (int)$row['id'] . ', ' . ($qty + 1) . ')" class="w-6 h-6 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition-colors cursor-pointer" aria-label="Increase quantity">+</button>
                 </div>
-                <div class="flex flex-col">
-                    <span class="text-[8px] font-black text-gray-400 uppercase tracking-tighter leading-none">@ ₹' . $row['price'] . '</span>
-                    ' . $stock_warning . '
-                </div>
+                <span class="text-[11px] text-slate-400 tabular-nums">@ ₹' . number_format((float)$row['price']) . '</span>
             </div>
+            ' . $stock_warning . '
         </div>
-        <div class="text-right">
-            <span class="font-black text-gray-900 text-sm block">₹' . $row['line_subtotal'] . '</span>
-            <button onclick="updateCheckoutQty(' . $row['id'] . ', 0)" class="text-[8px] font-bold text-red-300 hover:text-red-500 uppercase tracking-widest">Remove</button>
+        <div class="text-right shrink-0">
+            <span class="font-heading font-bold text-slate-900 text-sm block tabular-nums">₹' . number_format((float)$row['line_subtotal']) . '</span>
+            <button type="button" onclick="updateCheckoutQty(' . (int)$row['id'] . ', 0)" class="text-[11px] font-medium text-rose-500 hover:text-rose-700 mt-0.5 cursor-pointer">Remove</button>
         </div>
     </div>';
 }
@@ -125,6 +129,7 @@ echo json_encode([
         'tax' => $tax,
         'tax_perc' => $tax_perc,
         'total' => $total,
+        'total_qty' => $total_qty,
         'items_html' => $items_html,
         'has_stock_error' => $has_stock_error,
         'stock_message' => $has_stock_error ? 'Some items have limited stock. We have adjusted your cart.' : ''

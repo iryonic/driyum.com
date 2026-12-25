@@ -2,6 +2,7 @@
 session_start();
 require_once 'config/database.php';
 require_once 'includes/functions.php';
+require_once 'includes/checkout_validation.php';
 
 // If cart is empty, redirect
 if (empty($_SESSION['cart'])) {
@@ -40,6 +41,8 @@ $show_choice_modal = !is_logged_in() && !isset($_SESSION['checkout_mode']);
 // require_login(); // Removed for Guest Checkout
 
 $conn = get_db_connection();
+$error = "";
+$field_errors = [];
 
 // Calculate Totals and Filter Cart
 $subtotal = 0;
@@ -132,8 +135,6 @@ $tax = $totals['tax'];
 $total = $totals['total'];
 $tax_perc = $totals['tax_rate'];
 
-$error = "";
-
 // Magic Checkout: Fetch Saved Data
 $user_id = is_logged_in() ? $_SESSION['user_id'] : null;
 $user_data = $user_id ? fetch_one("SELECT * FROM users WHERE id = ?", [$user_id]) : null;
@@ -150,6 +151,17 @@ $form = [
     'state' => '',
     'zip' => $zip
 ];
+
+if (!empty($_SESSION['checkout_guest_form']) && is_array($_SESSION['checkout_guest_form'])) {
+    foreach (array_keys($form) as $fk) {
+        if (!empty($_SESSION['checkout_guest_form'][$fk])) {
+            $form[$fk] = $_SESSION['checkout_guest_form'][$fk];
+        }
+    }
+    if (empty($zip) && !empty($form['zip'])) {
+        $zip = $form['zip'];
+    }
+}
 
 if ($saved_address) {
     $name_parts = explode(' ', $saved_address['name'], 2);
@@ -196,15 +208,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         $status = 'pending';
         $order_number = 'ORD-' . strtoupper(uniqid());
 
+        // Server-side Shipping Validation
+        $ship_val = driyum_validate_shipping_data($_POST);
+        if (!$ship_val['valid']) {
+            $field_errors = $ship_val['errors'];
+            throw new Exception($ship_val['summary_error'] ?: 'Please check your shipping address details.');
+        }
+        $clean_ship = $ship_val['clean'];
+
         // Prepare Shipping Details
-        $first_name = sanitize_input($_POST['first_name']);
-        $last_name = sanitize_input($_POST['last_name']);
-        $email = sanitize_input($_POST['email']);
-        $phone = sanitize_input($_POST['phone']);
-        $address = sanitize_input($_POST['address']);
-        $city = sanitize_input($_POST['city']);
-        $state = sanitize_input($_POST['state'] ?? '');
-        $zip_code = sanitize_input($_POST['zip']);
+        $first_name = sanitize_input($clean_ship['first_name']);
+        $last_name = sanitize_input($clean_ship['last_name']);
+        $email = sanitize_input($clean_ship['email']);
+        $phone = sanitize_input($clean_ship['phone']);
+        $address = sanitize_input($clean_ship['address']);
+        $city = sanitize_input($clean_ship['city']);
+        $state = sanitize_input($clean_ship['state']);
+        $zip_code = sanitize_input($clean_ship['zip']);
 
         $shipping_details = json_encode([
             'name' => $first_name . ' ' . $last_name,
@@ -372,6 +392,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         }
         unset($_SESSION['cart']);
         unset($_SESSION['coupon']);
+        unset($_SESSION['checkout_guest_form']);
+        unset($_SESSION['last_payment_issue']);
         header("Location: order-success.php?id=" . $order_id . "&num=" . $order_number);
         exit;
 
@@ -390,197 +412,405 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     ?>
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <style>
-        .step-active { color: #24B25D; }
-        .step-done { color: #24B25D; }
         .checkout-step { display: none; }
         .checkout-step.active { display: block; }
-        
-        .payment-radio:checked + .payment-card {
-            border-color: #24B25D;
-            background-color: #f0fdf4;
-            transform: scale(1.02);
+        .payment-radio:focus-visible + .payment-card {
+            outline: 2px solid #004F42;
+            outline-offset: 2px;
         }
-        
+        .payment-radio:checked + .payment-card {
+            border-color: #004F42;
+            background-color: #f3faf6;
+            box-shadow: 0 2px 8px rgba(0, 79, 66, 0.07), 0 0 0 1px #004F42;
+        }
+        .payment-radio:checked + .payment-card .pay-icon-box {
+            background-color: #004F42;
+            border-color: #004F42;
+            color: #19DC7E;
+            transform: scale(1.04);
+        }
+        .payment-radio:checked + .payment-card .pay-radio-ring {
+            border-color: #004F42;
+        }
+        .payment-radio:checked + .payment-card .check-dot {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .check-dot {
+            opacity: 0;
+            transform: scale(0);
+            transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
         @keyframes slideIn {
-            from { opacity: 0; transform: translateY(20px); }
+            from { opacity: 0; transform: translateY(12px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .anim-slide { animation: slideIn 0.5s ease-out forwards; }
+        .anim-slide { animation: slideIn 0.25s ease-out forwards; }
     </style>
 </head>
-<body class="bg-[#FFFEDC] font-sans">
+<body class="bg-[#f6f7f5] text-slate-900 font-sans antialiased min-h-screen">
 
-    <!-- Premium Minimal Header -->
-    <header class="bg-white/80 backdrop-blur-xl sticky top-0 z-50 border-b border-gray-100">
-        <div class="container mx-auto px-6 h-20 flex items-center justify-between">
-            <a href="<?php echo get_url(''); ?>" class="flex items-center gap-2">
-                <img src="<?php echo get_url('./assets/images/logo.svg'); ?>" alt="Logo" class="w-20">
-            </a>
-            <div class="flex items-center gap-3 text-gray-400 font-bold text-xs uppercase tracking-widest">
-                <i class="fas fa-lock text-[#24B25D]"></i> 
+    <!-- Minimal Secure Header -->
+    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-50">
+        <div class="container mx-auto px-4 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-4 max-w-6xl">
+            <div class="flex items-center gap-4">
+                <a href="<?php echo get_url('cart'); ?>"
+                   class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#004F42] transition-colors">
+                    <i class="fas fa-arrow-left text-[11px]" aria-hidden="true"></i>
+                    <span class="hidden sm:inline">Back to Bag</span>
+                </a>
+                <span class="hidden sm:inline-block h-4 w-px bg-slate-200"></span>
+                <a href="<?php echo get_url(''); ?>" class="flex items-center" aria-label="Driyum Home">
+                    <img src="<?php echo get_url('assets/images/logo.svg'); ?>" alt="Driyum" class="w-20">
+                </a>
+            </div>
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50/80 border border-emerald-200/80 text-[#004F42] text-xs font-semibold">
+                <i class="fas fa-shield-halved text-[11px] text-[#004F42]" aria-hidden="true"></i>
                 <span class="hidden sm:inline">Secure 256-bit SSL Checkout</span>
+                <span class="sm:hidden">Secure Checkout</span>
             </div>
         </div>
     </header>
 
-    <div class="container mx-auto px-6 py-12 max-w-6xl">
-        
-        <?php if($error): ?>
-            <div class="mb-8 p-4 bg-red-50 border-2 border-red-100 text-red-600 rounded-3xl flex items-center gap-4 anim-slide">
-                <i class="fas fa-exclamation-circle text-xl"></i>
-                <p class="font-bold"><?php echo $error; ?></p>
+    <?php $initial_item_count = array_sum(array_map('intval', $_SESSION['cart'] ?? [])); ?>
+
+    <main class="container mx-auto px-4 lg:px-8 py-6 sm:py-10 max-w-6xl">
+
+        <!-- Mobile Quick Summary Strip -->
+        <div class="lg:hidden mb-5">
+            <a href="#checkout-summary-card"
+               class="flex items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 px-4 py-3.5 shadow-sm">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-[#004F42] text-[#19DC7E] flex items-center justify-center text-xs">
+                        <i class="fas fa-bag-shopping" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                        <div class="text-xs font-heading font-bold text-slate-900">Order Summary</div>
+                        <div class="text-[11px] text-slate-500 tabular-nums">
+                            <span id="mobile-count-mirror"><?php echo (int)$initial_item_count; ?></span> <?php echo $initial_item_count === 1 ? 'item' : 'items'; ?> &bull; View bag or coupon
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="mobile-total-mirror" class="font-heading font-bold text-base text-[#004F42] tabular-nums">₹<?php echo number_format((float)$total); ?></span>
+                    <i class="fas fa-chevron-down text-[10px] text-slate-400" aria-hidden="true"></i>
+                </div>
+            </a>
+        </div>
+
+        <?php if ($error): ?>
+            <div class="mb-6 p-4 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold anim-slide">
+                <i class="fas fa-circle-exclamation text-rose-600 text-base shrink-0" aria-hidden="true"></i>
+                <span><?php echo htmlspecialchars($error); ?></span>
             </div>
         <?php endif; ?>
 
-        <div class="flex flex-col lg:flex-row gap-12 items-start">
-            
+        <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+
             <!-- LEFT: CHECKOUT FLOW -->
-            <div class="w-full lg:flex-1">
-                
-                <!-- Progress Indicators -->
-                <div class="flex items-center gap-4 mb-10 px-2 overflow-x-auto pb-4 no-scrollbar">
-                    <div class="flex items-center gap-3 shrink-0" id="indicator-1">
-                        <div class="w-10 h-10 rounded-full bg-[#24B25D] text-white flex items-center justify-center font-black shadow-lg shadow-green-100">1</div>
-                        <span class="font-black text-gray-900 uppercase tracking-widest text-[10px]">Shipping</span>
-                    </div>
-                    <div class="h-0.5 w-12 bg-gray-200 rounded-full shrink-0" id="line-1"></div>
-                    <div class="flex items-center gap-3 shrink-0" id="indicator-2">
-                        <div class="w-10 h-10 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center font-black transition-all">2</div>
-                        <span class="font-black text-gray-400 uppercase tracking-widest text-[10px]">Payment</span>
-                    </div>
-                    <div class="h-0.5 w-12 bg-gray-200 rounded-full shrink-0" id="line-2"></div>
-                    <div class="flex items-center gap-3 shrink-0">
-                        <div class="w-10 h-10 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center font-black">3</div>
-                        <span class="font-black text-gray-400 uppercase tracking-widest text-[10px]">Review</span>
-                    </div>
+            <div class="w-full lg:flex-1 min-w-0">
+
+                <!-- 2-Step Checkout Progress Bar -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 px-4 py-3.5 sm:px-6 mb-6 shadow-sm flex items-center justify-between gap-3">
+                    <button type="button" onclick="goToStep(1)" class="flex items-center gap-2.5 text-left cursor-pointer" id="indicator-1">
+                        <span class="step-badge w-8 h-8 rounded-lg bg-[#004F42] text-[#19DC7E] flex items-center justify-center text-xs font-bold tabular-nums">1</span>
+                        <div>
+                            <div class="step-label font-heading font-bold text-xs sm:text-sm text-slate-900">Shipping & Delivery</div>
+                            <div class="text-[11px] text-slate-400 hidden sm:block">Contact & address details</div>
+                        </div>
+                    </button>
+
+                    <div class="h-0.5 flex-1 max-w-[80px] bg-slate-200 rounded-full transition-colors" id="line-1"></div>
+
+                    <button type="button" onclick="goToStep(2)" class="flex items-center gap-2.5 text-left cursor-pointer" id="indicator-2">
+                        <span class="step-badge w-8 h-8 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center text-xs font-bold tabular-nums transition-colors">2</span>
+                        <div>
+                            <div class="step-label font-heading font-bold text-xs sm:text-sm text-slate-400 transition-colors">Payment & Confirm</div>
+                            <div class="text-[11px] text-slate-400 hidden sm:block">UPI, card or Cash on Delivery</div>
+                        </div>
+                    </button>
                 </div>
 
                 <form method="POST" id="checkout-form">
                     <input type="hidden" name="place_order" value="1">
-                    <input type="hidden" name="cart_snapshot" value='<?php echo json_encode([
+                    <input type="hidden" name="cart_snapshot" value='<?php echo htmlspecialchars(json_encode([
                         "cart" => $_SESSION["cart"],
                         "coupon" => $_SESSION["coupon"] ?? null,
                         "affiliate" => $_SESSION["affiliate"] ?? null,
                         "shipping_cost" => $_SESSION["shipping_cost"] ?? 0,
                         "shipping_method_id" => $_SESSION["shipping_method_id"] ?? 0
-                    ]); ?>'>
+                    ]), ENT_QUOTES, "UTF-8"); ?>'>
 
                     <!-- STEP 1: SHIPPING -->
                     <div id="step-1" class="checkout-step active anim-slide">
-                        <div class="bg-white rounded-[40px] p-8 md:p-10 shadow-sm border border-gray-100">
-                            <h2 class="text-3xl font-heading font-black text-gray-900 mb-8">Shipping Address</h2>
-                            
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div class="space-y-2">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4">Email Address</label>
-                                    <input type="email" name="email" required placeholder="eg : your@email.com" value="<?php echo $form['email']; ?>" class="w-full bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-[24px] px-6 py-4 outline-none transition-all font-bold">
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-8 shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-5 mb-6 border-b border-slate-100">
+                                <div>
+                                    <h3 class="text-xl font-heading font-bold text-slate-900">Shipping Address</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5">Complete contact and delivery details for courier dispatch.</p>
                                 </div>
-                                <div class="space-y-2">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4">Phone Number</label>
-                                    <input type="text" name="phone" required placeholder="eg : +91 00000 00000" value="<?php echo $form['phone']; ?>" pattern="[0-9+\s\-]+" title="Please enter a valid phone number" oninput="this.value = this.value.replace(/[^0-9+\s\-]/g, '')" class="w-full bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-[24px] px-6 py-4 outline-none transition-all font-bold">
-                                </div>
-                                <div class="space-y-2">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4">First Name</label>
-                                    <input type="text" name="first_name" required placeholder="eg : John" value="<?php echo $form['first_name']; ?>" class="w-full bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-[24px] px-6 py-4 outline-none transition-all font-bold">
-                                </div>
-                                <div class="space-y-2">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4">Last Name</label>
-                                    <input type="text" name="last_name" required placeholder=" eg : last name" value="<?php echo $form['last_name']; ?>" class="w-full bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-[24px] px-6 py-4 outline-none transition-all font-bold">
-                                </div>
-                                <div class="space-y-2 md:col-span-2">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4">Delivery Address</label>
-                                    <input type="text" name="address" required placeholder="eg : House No, Street, Locality" value="<?php echo $form['address']; ?>" class="w-full bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-[24px] px-6 py-4 outline-none transition-all font-bold">
-                                </div>
-                                <div class="space-y-2">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4">City</label>
-                                    <input type="text" name="city" required placeholder="eg  : Srinagar" value="<?php echo $form['city']; ?>" class="w-full bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-[24px] px-6 py-4 outline-none transition-all font-bold">
-                                </div>
-                                <div class="space-y-2">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4">State</label>
-                                    <input type="text" name="state" required placeholder="eg : J&K" value="<?php echo $form['state']; ?>" class="w-full bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-[24px] px-6 py-4 outline-none transition-all font-bold">
-                                </div>
-                                <div class="space-y-2">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4">PIN Code</label>
-                                    <input type="text" name="zip" id="zip_input" required placeholder="eg :190001" value="<?php echo $form['zip']; ?>" maxlength="6" pattern="[0-9]{6}" title="Please enter a valid 6-digit PIN code" oninput="this.value = this.value.replace(/[^0-9]/g, ''); fetchShippingMethods();" class="w-full bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-[24px] px-6 py-4 outline-none transition-all font-bold">
+                                <?php if ($saved_address): ?>
+                                    <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-[11px] font-semibold text-[#004F42]">
+                                        <i class="fas fa-bookmark mr-1 text-[10px]" aria-hidden="true"></i>Saved address loaded
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+
+                            <div id="step1-validation-banner" class="hidden mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-700 text-xs font-semibold flex items-center gap-2.5" role="alert">
+                                <i class="fas fa-circle-exclamation text-rose-600 shrink-0" aria-hidden="true"></i>
+                                <span id="step1-validation-banner-text">Please fix the highlighted shipping fields below before continuing.</span>
+                            </div>
+
+                            <!-- Group 1: Contact Details -->
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-slate-700 flex items-center gap-2">
+                                        <i class="fas fa-envelope text-[#004F42] text-[11px]" aria-hidden="true"></i>
+                                        <span>1. Contact Details</span>
+                                    </span>
+                                    <span class="text-[11px] text-slate-400">For invoice &amp; live delivery SMS</span>
                                 </div>
 
-                                <div class="md:col-span-2 mt-4 hidden" id="shipping-methods-container">
-                                    <label class="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-3 block">Choose Shipping Method</label>
-                                    <div id="shipping-methods-list" class="space-y-3">
-                                        <!-- Methods will be injected here -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label for="checkout-email" class="block text-xs font-semibold text-slate-600 mb-1.5">Email address <span class="text-[#004F42]">*</span></label>
+                                        <div class="relative">
+                                            <input id="checkout-email" type="email" name="email" required autocomplete="email" maxlength="150" placeholder="you@example.com" value="<?php echo htmlspecialchars($form['email']); ?>" data-field="email" class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-9 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                                            <span id="valid-email" class="hidden pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                                        </div>
+                                        <p id="err-email" class="hidden text-xs font-medium text-rose-600 mt-1.5" role="alert"></p>
                                     </div>
-                                    <input type="hidden" name="shipping_method_id" id="shipping_method_id_input">
-                                    <input type="hidden" name="shipping_cost" id="shipping_cost_input" value="<?php echo $shipping; ?>">
-                                    <input type="hidden" name="tax" id="tax_input" value="<?php echo $tax; ?>">
+
+                                    <div>
+                                        <label for="checkout-phone" class="block text-xs font-semibold text-slate-600 mb-1.5">Mobile number <span class="text-[#004F42]">*</span></label>
+                                        <div class="relative">
+                                            <input id="checkout-phone" type="tel" name="phone" required autocomplete="tel" inputmode="tel" maxlength="16" placeholder="+91 98765 43210" value="<?php echo htmlspecialchars($form['phone']); ?>" data-field="phone" class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-9 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all tabular-nums">
+                                            <span id="valid-phone" class="hidden pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-400 mt-1">10-digit Indian mobile number (with or without +91)</p>
+                                        <p id="err-phone" class="hidden text-xs font-medium text-rose-600 mt-1" role="alert"></p>
+                                    </div>
                                 </div>
                             </div>
 
-                            <button type="button" onclick="goToStep(2)" class="btn rounded-xl  bg-[#111827] text-white w-full mt-10 py-5 text-lg shadow-xl hover:bg-[#24B25D] font-bold hover:text-black">
-                                Continue to Payment <i class="fas fa-arrow-right ml-2"></i>
-                            </button>
+                            <!-- Group 2: Delivery Destination -->
+                            <div class="mt-6 pt-6 border-t border-slate-100 space-y-4">
+                                <div class="text-xs font-bold text-slate-700 flex items-center gap-2">
+                                    <i class="fas fa-location-dot text-[#004F42] text-[11px]" aria-hidden="true"></i>
+                                    <span>2. Delivery Destination</span>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label for="checkout-first-name" class="block text-xs font-semibold text-slate-600 mb-1.5">First name <span class="text-[#004F42]">*</span></label>
+                                        <div class="relative">
+                                            <input id="checkout-first-name" type="text" name="first_name" required autocomplete="given-name" maxlength="60" placeholder="First name" value="<?php echo htmlspecialchars($form['first_name']); ?>" data-field="first_name" class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-9 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                                            <span id="valid-first_name" class="hidden pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                                        </div>
+                                        <p id="err-first_name" class="hidden text-xs font-medium text-rose-600 mt-1.5" role="alert"></p>
+                                    </div>
+
+                                    <div>
+                                        <label for="checkout-last-name" class="block text-xs font-semibold text-slate-600 mb-1.5">Last name <span class="text-[#004F42]">*</span></label>
+                                        <div class="relative">
+                                            <input id="checkout-last-name" type="text" name="last_name" required autocomplete="family-name" maxlength="60" placeholder="Last name" value="<?php echo htmlspecialchars($form['last_name']); ?>" data-field="last_name" class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-9 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                                            <span id="valid-last_name" class="hidden pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                                        </div>
+                                        <p id="err-last_name" class="hidden text-xs font-medium text-rose-600 mt-1.5" role="alert"></p>
+                                    </div>
+
+                                    <div class="sm:col-span-2">
+                                        <label for="checkout-address" class="block text-xs font-semibold text-slate-600 mb-1.5">Street address, flat/house no. &amp; landmark <span class="text-[#004F42]">*</span></label>
+                                        <div class="relative">
+                                            <input id="checkout-address" type="text" name="address" required autocomplete="street-address" maxlength="250" placeholder="e.g. House 14, Lane 3, Near Dal Gate" value="<?php echo htmlspecialchars($form['address']); ?>" data-field="address" class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-9 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                                            <span id="valid-address" class="hidden pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                                        </div>
+                                        <p id="err-address" class="hidden text-xs font-medium text-rose-600 mt-1.5" role="alert"></p>
+                                    </div>
+
+                                    <div>
+                                        <label for="checkout-city" class="block text-xs font-semibold text-slate-600 mb-1.5">City / Town <span class="text-[#004F42]">*</span></label>
+                                        <div class="relative">
+                                            <input id="checkout-city" type="text" name="city" required autocomplete="address-level2" maxlength="80" placeholder="e.g. Srinagar" value="<?php echo htmlspecialchars($form['city']); ?>" data-field="city" class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-9 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                                            <span id="valid-city" class="hidden pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                                        </div>
+                                        <p id="err-city" class="hidden text-xs font-medium text-rose-600 mt-1.5" role="alert"></p>
+                                    </div>
+
+                                    <div>
+                                        <label for="checkout-state" class="block text-xs font-semibold text-slate-600 mb-1.5">State / UT <span class="text-[#004F42]">*</span></label>
+                                        <div class="relative">
+                                            <input id="checkout-state" type="text" name="state" required list="indian-states-list" autocomplete="address-level1" maxlength="80" placeholder="Select or type State / UT" value="<?php echo htmlspecialchars($form['state']); ?>" data-field="state" class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-9 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all">
+                                            <span id="valid-state" class="hidden pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                                        </div>
+                                        <datalist id="indian-states-list">
+                                            <?php foreach (driyum_indian_states_list() as $st_opt): ?>
+                                                <option value="<?php echo htmlspecialchars($st_opt); ?>"></option>
+                                            <?php endforeach; ?>
+                                        </datalist>
+                                        <p id="err-state" class="hidden text-xs font-medium text-rose-600 mt-1.5" role="alert"></p>
+                                    </div>
+
+                                    <div class="sm:col-span-2">
+                                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                                            <label for="zip_input" class="block text-xs font-semibold text-slate-600">
+                                                6-digit PIN code <span class="text-[#004F42]">*</span>
+                                            </label>
+                                            <span id="pin-service-status" class="text-[11px] font-semibold"></span>
+                                        </div>
+                                        <div class="relative sm:max-w-xs">
+                                            <input type="text" name="zip" id="zip_input" required autocomplete="postal-code" inputmode="numeric" placeholder="190001" value="<?php echo htmlspecialchars($form['zip']); ?>" maxlength="6" data-field="zip" class="w-full bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white focus:ring-2 focus:ring-[#004F42]/10 rounded-xl px-4 py-3 pr-9 text-sm font-semibold text-slate-900 placeholder:text-slate-400 outline-none transition-all tabular-nums">
+                                            <span id="valid-zip" class="hidden pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                                        </div>
+                                        <p id="err-zip" class="hidden text-xs font-medium text-rose-600 mt-1.5" role="alert"></p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Group 3: Delivery Method -->
+                            <div class="mt-6 pt-6 border-t border-slate-100 space-y-3" id="shipping-methods-container">
+                                <div class="text-xs font-bold text-slate-700 flex items-center gap-2">
+                                    <i class="fas fa-truck-fast text-[#004F42] text-[11px]" aria-hidden="true"></i>
+                                    <span>3. Delivery Method</span>
+                                </div>
+                                <div id="shipping-methods-list" class="space-y-2.5">
+                                    <div class="p-3.5 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500 flex items-center gap-2.5">
+                                        <i class="fas fa-circle-info text-slate-400 shrink-0" aria-hidden="true"></i>
+                                        <span>Enter your 6-digit PIN code above to check courier availability and delivery rates.</span>
+                                    </div>
+                                </div>
+                                <input type="hidden" name="shipping_method_id" id="shipping_method_id_input" value="<?php echo htmlspecialchars((string)$shipping_method_id); ?>">
+                                <input type="hidden" name="shipping_cost" id="shipping_cost_input" value="<?php echo htmlspecialchars((string)$shipping); ?>">
+                                <input type="hidden" name="tax" id="tax_input" value="<?php echo htmlspecialchars((string)$tax); ?>">
+                            </div>
+
+                            <div class="mt-8 pt-6 border-t border-slate-100 flex justify-end">
+                                <button type="button" onclick="goToStep(2)" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-[#004F42] hover:bg-[#003b31] text-white text-sm font-semibold transition-colors cursor-pointer">
+                                    <span>Continue to Payment</span>
+                                    <i class="fas fa-arrow-right text-xs text-[#19DC7E]" aria-hidden="true"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
                     <!-- STEP 2: PAYMENT -->
                     <div id="step-2" class="checkout-step anim-slide">
-                        <div class="bg-white rounded-[40px] p-8 md:p-10 shadow-sm border border-gray-100">
-                            <h2 class="text-3xl font-heading font-black text-gray-900 mb-2">Payment Method</h2>
-                            <p class="text-gray-400 text-sm mb-10">All transactions are secure and encrypted.</p>
-                            
-                            <?php 
+                        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-8 shadow-sm space-y-5">
+                            <div class="flex items-start justify-between gap-3 pb-5 border-b border-slate-100">
+                                <div>
+                                    <h3 class="text-xl font-heading font-bold text-slate-900">Payment Method</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5">One last tap before we start packing your Driyum crunch.</p>
+                                </div>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/70 text-[11px] font-semibold text-[#004F42] shrink-0">
+                                    <i class="fas fa-lock text-[10px]" aria-hidden="true"></i>
+                                    <span>Encrypted</span>
+                                </span>
+                            </div>
+
+                            <!-- Compact Address Confirmation Strip -->
+                            <div id="step2-address-preview" class="p-3.5 sm:p-4 rounded-xl bg-[#f6f7f5] border border-slate-200/80 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200/70 text-[#004F42] flex items-center justify-center shrink-0">
+                                        <i class="fas fa-location-dot text-xs" aria-hidden="true"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="text-[11px] font-medium text-slate-400">Delivering to</div>
+                                        <div class="text-xs font-semibold text-slate-900 truncate" id="preview-ship-name">Recipient</div>
+                                        <div class="text-xs text-slate-500 truncate" id="preview-ship-line">Address summary</div>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="goToStep(1)" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-xs font-semibold text-[#004F42] transition-colors shrink-0 cursor-pointer">Edit</button>
+                            </div>
+
+                            <?php
                             $cod_enabled = get_setting('payment_cod_enabled', 'on') === 'on';
                             $online_enabled = get_setting('payment_online_enabled', 'on') === 'on';
-                            
+                            $retry_method = strtolower(trim((string)($_GET['retry_method'] ?? '')));
+                            $default_method = $cod_enabled ? 'cod' : ($online_enabled ? 'razorpay' : '');
+                            if ($retry_method === 'razorpay' && $online_enabled) {
+                                $default_method = 'razorpay';
+                            } elseif ($retry_method === 'cod' && $cod_enabled) {
+                                $default_method = 'cod';
+                            }
+
                             if (!$cod_enabled && !$online_enabled): ?>
-                                <div class="p-8 bg-red-50 rounded-[32px] border-2 border-red-100 text-center">
-                                    <div class="text-4xl mb-4">⚠️</div>
-                                    <h4 class="font-black text-gray-900 text-xl mb-2">No Payment Methods Available</h4>
-                                    <p class="text-sm text-gray-500 font-medium">Please contact support or try again later.</p>
+                                <div class="p-6 bg-rose-50 rounded-2xl border border-rose-200/80 text-center space-y-2">
+                                    <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                                        <i class="fas fa-triangle-exclamation text-lg" aria-hidden="true"></i>
+                                    </div>
+                                    <h4 class="font-heading font-bold text-slate-900 text-base">No payment methods available</h4>
+                                    <p class="text-xs text-slate-600">Please contact support or try again shortly.</p>
                                 </div>
                             <?php else: ?>
-                                <div class="space-y-4">
-                                    <!-- COD -->
-                                    <?php if ($cod_enabled): ?>
+                                <div class="space-y-3">
+                                    <?php if ($online_enabled): ?>
                                     <div class="relative">
-                                        <input type="radio" name="payment_method" value="cod" id="pay-cod" <?php echo ($cod_enabled) ? 'checked' : ''; ?> class="hidden payment-radio">
-                                        <label for="pay-cod" class="payment-card border-2 border-gray-100 rounded-[32px] p-6 flex items-center gap-6 cursor-pointer transition-all hover:border-[#24B25D]">
-                                            <div class="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-3xl shadow-sm border border-gray-50">🚚</div>
-                                            <div class="flex-1">
-                                                <h4 class="font-black text-gray-900 text-xl font-heading">Cash on Delivery</h4>
-                                                <p class="text-xs text-gray-500 font-medium">Pay when your snacks arrive.</p>
+                                        <input type="radio" name="payment_method" value="razorpay" id="pay-razorpay" <?php echo $default_method === 'razorpay' ? 'checked' : ''; ?> class="sr-only payment-radio">
+                                        <label for="pay-razorpay" class="payment-card border border-slate-200 rounded-2xl p-4 sm:p-5 flex items-start gap-3.5 sm:gap-4 cursor-pointer transition-[border-color,background-color,box-shadow] duration-200 hover:border-[#004F42]/50">
+                                            <div class="pay-icon-box w-11 h-11 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-center text-slate-600 shrink-0 transition-[background-color,border-color,color,transform] duration-200">
+                                                <i class="fas fa-credit-card text-base" aria-hidden="true"></i>
                                             </div>
-                                            <div class="w-6 h-6 rounded-full border-2 border-gray-200 flex items-center justify-center">
-                                                <div class="w-3 h-3 bg-[#24B25D] rounded-full opacity-0 scale-0 transition-all check-dot"></div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex items-center gap-2">
+                                                    <h4 class="font-heading font-bold text-slate-900 text-sm sm:text-base">Pay Online</h4>
+                                                    <span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/70 text-[#004F42] text-[10px] font-semibold">Instant</span>
+                                                </div>
+                                                <p class="text-xs text-slate-500 mt-0.5">Pay smoothly with UPI, debit/credit cards, or NetBanking.</p>
+                                                <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+                                                    <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-[10px] font-semibold text-slate-600">UPI / QR</span>
+                                                    <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-[10px] font-semibold text-slate-600">GPay &bull; PhonePe</span>
+                                                    <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-[10px] font-semibold text-slate-600">Cards</span>
+                                                    <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200/90 text-[10px] font-semibold text-slate-600">NetBanking</span>
+                                                </div>
+                                            </div>
+                                            <div class="pay-radio-ring w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center shrink-0 mt-0.5 transition-colors">
+                                                <div class="w-2.5 h-2.5 bg-[#004F42] rounded-full check-dot"></div>
                                             </div>
                                         </label>
                                     </div>
                                     <?php endif; ?>
 
-                                    <!-- Razorpay -->
-                                    <?php if ($online_enabled): ?>
+                                    <?php if ($cod_enabled): ?>
                                     <div class="relative">
-                                        <input type="radio" name="payment_method" value="razorpay" id="pay-razorpay" <?php echo (!$cod_enabled && $online_enabled) ? 'checked' : ''; ?> class="hidden payment-radio">
-                                        <label for="pay-razorpay" class="payment-card border-2 border-gray-100 rounded-[32px] p-6 flex items-center gap-6 cursor-pointer transition-all hover:border-[#24B25D]">
-                                            <div class="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-3xl shadow-sm border border-gray-50">💳</div>
-                                            <div class="flex-1">
-                                                <h4 class="font-black text-gray-900 text-xl font-heading">Online Payment</h4>
-                                                <p class="text-xs text-gray-500 font-medium">Credit/Debit Card, UPI, Netbanking.</p>
+                                        <input type="radio" name="payment_method" value="cod" id="pay-cod" <?php echo $default_method === 'cod' ? 'checked' : ''; ?> class="sr-only payment-radio">
+                                        <label for="pay-cod" class="payment-card border border-slate-200 rounded-2xl p-4 sm:p-5 flex items-start gap-3.5 sm:gap-4 cursor-pointer transition-[border-color,background-color,box-shadow] duration-200 hover:border-[#004F42]/50">
+                                            <div class="pay-icon-box w-11 h-11 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-center text-slate-600 shrink-0 transition-[background-color,border-color,color,transform] duration-200">
+                                                <i class="fas fa-truck-fast text-base" aria-hidden="true"></i>
                                             </div>
-                                            <div class="w-6 h-6 rounded-full border-2 border-gray-200 flex items-center justify-center">
-                                                <div class="w-3 h-3 bg-[#24B25D] rounded-full opacity-0 scale-0 transition-all check-dot"></div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex items-center gap-2">
+                                                    <h4 class="font-heading font-bold text-slate-900 text-sm sm:text-base">Cash on Delivery</h4>
+                                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">Doorstep</span>
+                                                </div>
+                                                <p class="text-xs text-slate-500 mt-0.5">Pay with cash or scan UPI when your snack box arrives.</p>
+                                            </div>
+                                            <div class="pay-radio-ring w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center shrink-0 mt-0.5 transition-colors">
+                                                <div class="w-2.5 h-2.5 bg-[#004F42] rounded-full check-dot"></div>
                                             </div>
                                         </label>
                                     </div>
                                     <?php endif; ?>
+                                </div>
+
+                                <div id="payment-helper-note" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center gap-2.5 text-xs text-slate-600">
+                                    <i id="payment-helper-icon" class="fas <?php echo $default_method === 'razorpay' ? 'fa-shield-halved' : 'fa-box-open'; ?> text-[#004F42] shrink-0" aria-hidden="true"></i>
+                                    <span id="payment-helper-text"><?php echo $default_method === 'razorpay' ? 'Instant checkout via Razorpay — UPI apps open directly on mobile.' : 'Almost yours — just keep cash or UPI ready when your snack box knocks.'; ?></span>
                                 </div>
                             <?php endif; ?>
 
-                            <div class="flex flex-col sm:flex-row gap-4 mt-12">
-                                <button type="button" onclick="goToStep(1)" class="btn-chunky border-gray-100 text-gray-500 hover:text-black hover:border-black py-4 px-8">
-                                    <i class="fas fa-arrow-left mr-2"></i> Back
+                            <div class="flex flex-col-reverse sm:flex-row gap-3 pt-4 border-t border-slate-100">
+                                <button type="button" onclick="goToStep(1)" class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                                    <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i>
+                                    <span>Back to Shipping</span>
                                 </button>
-                                <button type="submit" class="btn-chunky bg-[#111827] text-white flex-1 py-5 text-lg shadow-xl hover:bg-[#24B25D] hover:text-black">
-                                    Finish & Place Order <i class="fas fa-check-circle ml-2"></i>
+                                <button type="submit" <?php echo (!$cod_enabled && !$online_enabled) ? 'disabled' : ''; ?> class="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#004F42] hover:bg-[#003b31] active:scale-[0.99] disabled:opacity-50 text-white text-sm font-semibold transition-[background-color,transform] cursor-pointer tabular-nums">
+                                    <span id="pay-cta-label"><?php echo $default_method === 'razorpay' ? 'Pay Now' : 'Confirm COD Order'; ?></span>
+                                    <span>&bull;</span>
+                                    <span id="btn-total-mirror">₹<?php echo number_format((float)$total); ?></span>
+                                    <i id="pay-cta-icon" class="fas <?php echo $default_method === 'razorpay' ? 'fa-lock' : 'fa-check-circle'; ?> text-xs text-[#19DC7E]" aria-hidden="true"></i>
                                 </button>
                             </div>
                         </div>
@@ -589,115 +819,118 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             </div>
 
             <!-- RIGHT: ORDER SUMMARY -->
-            <div class="w-full lg:w-[380px] sticky top-28">
-                <div class="bg-white rounded-[40px] p-8 shadow-sm border border-gray-100 overflow-hidden relative">
-                    <!-- Subtle Decor -->
-                    <div class="absolute -top-10 -right-10 w-40 h-40 bg-[#24B25D]/5 rounded-full blur-3xl"></div>
-                    
-                    <div class="flex items-center justify-between mb-8">
-                        <h3 class="font-black text-xl font-heading text-gray-900">Order Items</h3>
-                        <button type="button" onclick="openBrowseMoreModal()" id="btn-browse-more" class="group relative flex items-center justify-center gap-2 bg-[#24B25D]/10 hover:bg-[#24B25D] px-4 py-2.5 rounded-xl transition-all duration-300 active:scale-95 cursor-pointer z-20">
-                            <i class="fas fa-plus text-[10px] text-[#24B25D] group-hover:text-black pointer-events-none"></i>
-                            <span class="text-[10px] font-black uppercase tracking-widest text-[#24B25D] group-hover:text-black pointer-events-none">Browse More</span>
+            <aside id="checkout-summary-card" class="w-full lg:w-[400px] shrink-0 lg:sticky lg:top-24 scroll-mt-24">
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-5">
+                    <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div>
+                            <h3 class="font-heading font-bold text-base sm:text-lg text-slate-900">Order Summary</h3>
+                            <p class="text-xs text-slate-500">Review quantities or add extras</p>
+                        </div>
+                        <button type="button" onclick="openBrowseMoreModal()" id="btn-browse-more" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-[#004F42] text-[#004F42] hover:text-white border border-emerald-200/80 text-xs font-semibold transition-colors cursor-pointer shrink-0">
+                            <i class="fas fa-plus text-[10px]" aria-hidden="true"></i>
+                            <span>Add Snacks</span>
                         </button>
                     </div>
-                    
-                    <div id="order-items-container" class="space-y-6 mb-8 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
-                        <?php foreach($products_data as $id => $p): 
-                            $qty = $_SESSION['cart'][$id];
+
+                    <div id="order-items-container" class="divide-y divide-slate-100 max-h-[260px] overflow-y-auto pr-1 custom-scrollbar">
+                        <?php foreach ($products_data as $id => $p):
+                            $qty = (int)$_SESSION['cart'][$id];
+                            $line_sub = (float)$p['price'] * $qty;
                         ?>
-                        <div class="flex gap-4 items-center group mb-4">
-                            <div class="w-16 h-16 bg-gray-50 rounded-2xl border border-gray-100 p-1 flex-shrink-0 relative overflow-hidden">
-                                <img src="<?php echo get_product_image_url($p['image']); ?>" onerror="this.src='<?php echo get_url('assets/images/placeholder.png'); ?>';" class="w-full h-full object-contain rounded-xl group-hover:scale-110 transition" alt="<?php echo htmlspecialchars($p['name']); ?>">
+                        <div class="flex gap-3.5 items-center py-3 first:pt-0 last:pb-0">
+                            <div class="w-14 h-14 bg-slate-50 rounded-xl border border-slate-200/70 p-1 flex-shrink-0 overflow-hidden">
+                                <img src="<?php echo htmlspecialchars(get_product_image_url($p['image'])); ?>" onerror="this.src='<?php echo htmlspecialchars(get_url('assets/images/placeholder.png')); ?>';" class="w-full h-full object-contain rounded-lg" alt="<?php echo htmlspecialchars($p['name']); ?>">
                             </div>
-                            <div class="flex-1">
-                                <h4 class="font-bold text-sm text-gray-800 line-clamp-1 font-heading"><?php echo $p['name']; ?></h4>
-                                <div class="flex items-center gap-2 mt-1">
-                                    <div class="flex items-center bg-gray-50 rounded-lg p-0.5 border border-gray-100">
-                                        <button onclick="updateCheckoutQty(<?php echo $id; ?>, <?php echo $qty - 1; ?>)" class="w-5 h-5 flex items-center justify-center text-[8px] text-gray-400 hover:text-black transition">-</button>
-                                        <span class="text-[10px] font-black w-5 text-center"><?php echo $qty; ?></span>
-                                        <button onclick="updateCheckoutQty(<?php echo $id; ?>, <?php echo $qty + 1; ?>)" class="w-5 h-5 flex items-center justify-center text-[8px] text-gray-400 hover:text-black transition">+</button>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-heading font-semibold text-xs sm:text-sm text-slate-900 truncate"><?php echo htmlspecialchars($p['name']); ?></h4>
+                                <div class="flex items-center gap-2 mt-1.5">
+                                    <div class="inline-flex items-center bg-slate-50 rounded-lg border border-slate-200/80 overflow-hidden">
+                                        <button type="button" onclick="updateCheckoutQty(<?php echo (int)$id; ?>, <?php echo $qty - 1; ?>)" class="w-6 h-6 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition-colors cursor-pointer" aria-label="Decrease quantity">-</button>
+                                        <span class="text-xs font-bold text-slate-800 w-6 text-center tabular-nums"><?php echo $qty; ?></span>
+                                        <button type="button" onclick="updateCheckoutQty(<?php echo (int)$id; ?>, <?php echo $qty + 1; ?>)" class="w-6 h-6 flex items-center justify-center text-xs text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition-colors cursor-pointer" aria-label="Increase quantity">+</button>
                                     </div>
-                                    <span class="text-[8px] font-black text-gray-400 uppercase tracking-tighter">@ ₹<?php echo $p['price']; ?></span>
+                                    <span class="text-[11px] text-slate-400 tabular-nums">@ ₹<?php echo number_format((float)$p['price']); ?></span>
                                 </div>
                             </div>
-                            <div class="text-right">
-                                <span class="font-black text-gray-900 text-sm block">₹<?php echo $p['price'] * $qty; ?></span>
-                                <button onclick="updateCheckoutQty(<?php echo $id; ?>, 0)" class="text-[8px] font-bold text-red-300 hover:text-red-500 uppercase tracking-widest">Remove</button>
+                            <div class="text-right shrink-0">
+                                <span class="font-heading font-bold text-slate-900 text-sm block tabular-nums">₹<?php echo number_format($line_sub); ?></span>
+                                <button type="button" onclick="updateCheckoutQty(<?php echo (int)$id; ?>, 0)" class="text-[11px] font-medium text-rose-500 hover:text-rose-700 mt-0.5 cursor-pointer">Remove</button>
                             </div>
                         </div>
                         <?php endforeach; ?>
                     </div>
 
-                    <!-- COUPON SECTION -->
-                    <div class="pt-6 border-t border-gray-100 mb-6">
-                        <div class="flex sm:flex-row flex-col gap-2">
-                            <input type="text" id="coupon-code" placeholder="Have a code?" class="flex-1 bg-gray-50 border-2 border-transparent focus:border-[#24B25D] focus:bg-white rounded-xl px-4 py-3 outline-none transition-all font-bold text-sm">
-                            <button type="button" onclick="applyCoupon()" class="btn-chunky rounded-xl  bg-gray-900 text-white px-6 text-xs py-3">Apply</button>
+                    <!-- Coupon Section -->
+                    <div class="pt-4 border-t border-slate-100">
+                        <div class="flex gap-2">
+                            <input type="text" id="coupon-code" placeholder="Promo code" value="<?php echo htmlspecialchars($_SESSION['coupon']['code'] ?? ''); ?>" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-[#004F42] focus:bg-white rounded-xl px-3.5 py-2.5 outline-none transition-all font-medium text-xs sm:text-sm text-slate-900 uppercase placeholder:normal-case placeholder:text-slate-400">
+                            <button type="button" onclick="applyCoupon()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-[#004F42] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0">Apply</button>
                         </div>
-                        <div id="coupon-message" class="text-[10px] font-bold mt-2 ml-2"></div>
+                        <div id="coupon-message" class="text-xs font-semibold mt-2"></div>
                     </div>
 
-                    <div class="space-y-4 pt-6 border-t border-gray-100">
-                        <div class="flex justify-between items-center text-sm font-medium">
-                            <span class="text-gray-400">Packs Total</span>
-                            <span class="text-gray-900 font-bold" id="subtotal_display">₹<?php echo $subtotal; ?></span>
+                    <!-- Price Breakdown -->
+                    <div class="space-y-2.5 pt-4 border-t border-slate-100 text-sm tabular-nums">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-500">Packs subtotal</span>
+                            <span class="text-slate-900 font-semibold" id="subtotal_display">₹<?php echo number_format((float)$subtotal); ?></span>
                         </div>
-                        <div id="discounts-container">
-                            <?php if($coupon_discount > 0): ?>
-                                <div class="flex justify-between items-center text-sm font-medium text-[#24B25D]">
-                                    <span>Coupon Discount (<?php echo $_SESSION['coupon']['code']; ?>)</span>
-                                    <span class="font-bold">- ₹<?php echo $coupon_discount; ?></span>
+                        <div id="discounts-container" class="space-y-2">
+                            <?php if ($coupon_discount > 0): ?>
+                                <div class="flex justify-between items-center text-emerald-700 font-medium">
+                                    <span>Coupon (<?php echo htmlspecialchars($_SESSION['coupon']['code']); ?>)</span>
+                                    <span class="font-semibold">- ₹<?php echo number_format((float)$coupon_discount); ?></span>
                                 </div>
                             <?php endif; ?>
-                            
-                            <?php if($affiliate_discount > 0): ?>
-                                <div class="flex justify-between items-center text-sm font-medium text-[#24B25D]">
-                                    <span class="flex items-center gap-1"><i class="fas fa-bolt text-[10px]"></i> Creator Discount (@<?php echo $_SESSION['affiliate']['code']; ?>)</span>
-                                    <span class="font-bold">- ₹<?php echo $affiliate_discount; ?></span>
+
+                            <?php if ($affiliate_discount > 0): ?>
+                                <div class="flex justify-between items-center text-emerald-700 font-medium">
+                                    <span class="inline-flex items-center gap-1"><i class="fas fa-bolt text-[10px]" aria-hidden="true"></i> Creator Discount (@<?php echo htmlspecialchars($_SESSION['affiliate']['code']); ?>)</span>
+                                    <span class="font-semibold">- ₹<?php echo number_format((float)$affiliate_discount); ?></span>
                                 </div>
                             <?php endif; ?>
                         </div>
-                        <div class="flex justify-between items-center text-sm font-medium">
-                            <span class="text-gray-400">Shipping</span>
-                            <span class="text-gray-900 font-bold" id="shipping_display">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-500">Shipping</span>
+                            <span class="text-slate-900 font-semibold" id="shipping_display">
                                 <?php 
-                                if($shipping_method_id > 0) {
-                                    echo $shipping == 0 ? '<span class="text-green-500">FREE</span>' : '₹' . $shipping;
+                                if ($shipping_method_id > 0) {
+                                    echo $shipping == 0 ? '<span class="text-emerald-700 font-semibold">Free</span>' : '₹' . number_format((float)$shipping);
                                 } else {
-                                    echo '<span class="text-gray-300">Enter Zip</span>';
+                                    echo '<span class="text-slate-400 font-normal text-xs">Enter PIN code</span>';
                                 }
                                 ?>
                             </span>
                         </div>
-                        <div class="flex justify-between items-center text-sm font-medium">
-                            <span class="text-gray-400" id="tax_perc_label">Processing Tax (<?php echo $tax_perc; ?>%)</span>
-                            <span class="text-gray-900 font-bold" id="tax_display">₹<?php echo $tax; ?></span>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-500" id="tax_perc_label">Processing tax (<?php echo $tax_perc; ?>%)</span>
+                            <span class="text-slate-900 font-semibold" id="tax_display">₹<?php echo number_format((float)$tax); ?></span>
                         </div>
                     </div>
 
-                    <div class="flex justify-between items-center pt-8 mt-8 border-t-2 border-dashed border-gray-100">
-                        <span class="text-gray-500 font-black uppercase text-[10px] tracking-widest">Grand Total</span>
-                        <span class="text-4xl font-black font-heading text-gray-900" id="grand_total_display">₹<?php echo $total; ?></span>
+                    <div class="flex justify-between items-baseline pt-4 border-t border-dashed border-slate-200">
+                        <span class="text-slate-600 font-semibold text-sm">Grand Total</span>
+                        <span class="text-2xl sm:text-3xl font-bold font-heading text-[#004F42] tabular-nums" id="grand_total_display">₹<?php echo number_format((float)$total); ?></span>
                     </div>
 
-                    <div class="mt-8 p-4 bg-green-50 rounded-[24px] border border-green-100 flex items-start gap-3">
-                        <i class="fas fa-shield-alt text-[#24B25D] mt-1 text-sm"></i>
-                        <p class="text-[10px] text-green-700 font-bold leading-relaxed">
-                            Your payment is protected by safe browsing technology and our Freshness Guarantee.
+                    <div class="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200/70 flex items-start gap-2.5">
+                        <i class="fas fa-shield-halved text-[#004F42] mt-0.5 text-xs shrink-0" aria-hidden="true"></i>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Encrypted checkout backed by our freshness guarantee and clear unboxing protection.
                         </p>
                     </div>
 
-                    <div class="mt-6 text-center">
-                         <a href="<?php echo get_url('cart'); ?>" class="text-xs font-bold text-gray-400 hover:text-black transition uppercase tracking-widest flex items-center justify-center gap-2">
-                             <i class="fas fa-shopping-cart text-[10px]"></i> Edit Bag
-                         </a>
+                    <div class="text-center pt-1">
+                        <a href="<?php echo get_url('cart'); ?>" class="text-xs font-semibold text-slate-500 hover:text-[#004F42] transition-colors inline-flex items-center gap-1.5">
+                            <i class="fas fa-shopping-bag text-[11px]" aria-hidden="true"></i>
+                            <span>Edit Shopping Bag</span>
+                        </a>
                     </div>
                 </div>
-            </div>
+            </aside>
 
         </div>
-    </div>
+    </main>
 
     <!-- GHOST CHECKOUT CHOICE MODAL -->
     <?php if($show_choice_modal): ?>
@@ -758,167 +991,355 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     </style>
     <?php endif; ?>
 
-
     <!-- PROCESSING OVERLAY -->
-    <div id="processing-overlay" class="fixed inset-0 bg-white/95 backdrop-blur-md z-[100] hidden flex-col items-center justify-center text-center">
-        <div class="relative mb-10">
-            <div class="w-32 h-32 border-4 border-gray-100 border-t-[#24B25D] rounded-full animate-spin"></div>
-            <div class="absolute inset-0 flex items-center justify-center text-4xl">🍿</div>
+    <div id="processing-overlay" class="fixed inset-0 bg-white/95 backdrop-blur-sm z-[100] hidden flex-col items-center justify-center text-center p-6">
+        <div class="relative mb-6">
+            <div class="w-16 h-16 border-4 border-slate-200 border-t-[#004F42] rounded-full animate-spin"></div>
+            <div class="absolute inset-0 flex items-center justify-center text-[#004F42]">
+                <i class="fas fa-shield-halved text-lg" aria-hidden="true"></i>
+            </div>
         </div>
-        <h2 class="text-4xl font-black font-heading text-gray-900 mb-4 anim-slide">Securing Your Snacks...</h2>
-        <p class="text-gray-500 font-bold tracking-widest uppercase text-xs animate-pulse">Communicating with vault</p>
+        <h3 class="text-2xl font-bold font-heading text-slate-900 mb-2">Securing Your Order</h3>
+        <p class="text-slate-500 text-xs sm:text-sm">Communicating with payment gateway. Please do not close this tab.</p>
     </div>
 
-    <!-- BROWSE MORE MODAL (PREMIUM SLIDER VERSION) -->
+    <!-- BROWSE MORE MODAL -->
     <div id="browse-more-modal" class="fixed inset-0 z-[110] hidden">
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-md transition-opacity duration-500" onclick="closeBrowseMoreModal()"></div>
-        <div class="absolute inset-0 flex items-end md:items-center justify-center p-0 md:p-4">
-            <div class="bg-white rounded-t-[32px] md:rounded-[50px] w-full max-w-5xl h-[90vh] md:h-auto md:max-h-[90vh] overflow-hidden flex flex-col shadow-2xl anim-slide relative border-t-4 md:border-4 border-white">
-                
-                <!-- Close Button -->
-                <button onclick="closeBrowseMoreModal()" class="absolute top-4 right-4 md:top-8 md:right-8 w-10 h-10 md:w-12 md:h-12 flex items-center justify-center bg-gray-50 rounded-xl md:rounded-2xl hover:bg-black hover:text-white transition-all duration-300 z-10 group">
-                    <i class="fas fa-times text-gray-400 group-hover:rotate-90 transition-transform"></i>
-                </button>
+        <div class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm transition-opacity duration-300" onclick="closeBrowseMoreModal()"></div>
+        <div class="absolute inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 w-full max-w-4xl h-[86vh] sm:h-auto sm:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl anim-slide relative">
 
                 <!-- Header -->
-                <div class="p-6 md:p-12 border-b border-gray-100 flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6">
+                <div class="bg-[#004F42] px-5 py-4 sm:px-6 text-white flex items-center justify-between gap-4 shrink-0">
                     <div>
-                        <div class="flex items-center gap-3 mb-2">
-                            <span class="w-10 h-1 bg-[#24B25D] rounded-full"></span>
-                            <span class="text-[10px] font-black text-[#24B25D] uppercase tracking-[0.3em]">Cravings Await</span>
-                        </div>
-                        <h2 class="text-3xl md:text-5xl font-heading font-black text-gray-900 leading-none">Add More Snacks 🍿</h2>
-                        <p class="text-gray-400 font-bold text-xs md:text-sm mt-3 md:mt-4">Don't forget these fan favorites for your journey!</p>
+                        <p class="text-[11px] font-semibold text-[#19DC7E]">Add to your order</p>
+                        <h3 class="text-lg sm:text-xl font-heading font-bold text-white">Recommended Snacks</h3>
                     </div>
-                    
-                    <!-- Slider Controls - Hidden on mobile, use native touch scroll -->
-                    <div class="hidden md:flex gap-3">
-                        <button onclick="scrollSuggestions('left')" class="w-14 h-14 rounded-2xl bg-gray-50 border-2 border-transparent hover:border-black flex items-center justify-center text-gray-400 hover:text-black transition-all">
-                            <i class="fas fa-arrow-left"></i>
-                        </button>
-                        <button onclick="scrollSuggestions('right')" class="w-14 h-14 rounded-2xl bg-black text-[#24B25D] flex items-center justify-center hover:scale-105 hover:rotate-3 transition-all">
-                            <i class="fas fa-arrow-right"></i>
+                    <div class="flex items-center gap-2">
+                        <div class="hidden sm:flex items-center gap-1.5 mr-2">
+                            <button type="button" onclick="scrollSuggestions('left')" aria-label="Scroll left" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                                <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" onclick="scrollSuggestions('right')" aria-label="Scroll right" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                                <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <button type="button" onclick="closeBrowseMoreModal()" aria-label="Close suggestions" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                            <i class="fas fa-times text-xs" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
 
                 <!-- Slider Container -->
-                <div class="flex-1 overflow-y-auto overflow-x-hidden p-6 md:p-12 bg-gray-50/30">
-                    <div id="suggestions-slider" class="flex gap-4 md:gap-6 overflow-x-auto hide-scrollbar scroll-smooth snap-x pb-8 pt-4 px-2">
-                        <!-- Suggestions will be injected here -->
+                <div class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 bg-[#f6f7f5]">
+                    <div id="suggestions-slider" class="flex gap-3.5 sm:gap-4 overflow-x-auto hide-scrollbar scroll-smooth snap-x pb-2">
+                        <!-- Suggestions injected dynamically -->
                     </div>
                 </div>
 
                 <!-- Footer -->
-                <div class="p-6 md:p-8 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between bg-white gap-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 md:w-10 md:h-10 bg-green-50 rounded-lg md:rounded-xl flex items-center justify-center text-[#24B25D]">
-                            <i class="fas fa-info-circle text-sm"></i>
-                        </div>
-                        <p class="text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-relaxed">Adding items will automatically<br class="hidden md:block">update your order total.</p>
+                <div class="px-5 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between bg-white gap-3 shrink-0">
+                    <div class="flex items-center gap-2 text-xs text-slate-500">
+                        <i class="fas fa-circle-info text-[#004F42]" aria-hidden="true"></i>
+                        <span>Adding items updates your checkout summary automatically.</span>
                     </div>
-                    <button onclick="closeBrowseMoreModal()" class="btn-chunky bg-[#24B25D] text-white py-4 md:py-5 px-8 md:px-12 text-sm shadow-xl shadow-green-100 hover:rotate-2 w-full sm:w-auto">
-                        Back to Checkout <i class="fas fa-arrow-right ml-2"></i>
+                    <button type="button" onclick="closeBrowseMoreModal()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#004F42] hover:bg-[#003b31] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                        <span>Done</span>
+                        <i class="fas fa-check text-xs text-[#19DC7E]" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div id="toast-container" class="fixed bottom-10 left-1/2 -translate-x-1/2 z-[200] flex flex-col gap-3 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] flex flex-col gap-2.5 pointer-events-none"></div>
 
     <script>
+        function escapeCheckoutHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
+            if (!container) return;
             const toast = document.createElement('div');
             const colors = {
-                success: 'bg-[#24B25D] text-black',
-                error: 'bg-red-500 text-white',
-                warning: 'bg-amber-500 text-white',
-                info: 'bg-black text-white'
+                success: 'bg-[#004F42] text-white border border-emerald-400/30',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-600 text-white',
+                info: 'bg-slate-900 text-white'
             };
             const icon = {
-                success: 'fa-check-circle',
+                success: 'fa-check-circle text-[#19DC7E]',
                 error: 'fa-exclamation-circle',
                 warning: 'fa-exclamation-triangle',
-                info: 'fa-info-circle'
+                info: 'fa-info-circle text-[#19DC7E]'
             };
-            
-            toast.className = `${colors[type]} px-6 py-4 rounded-[20px] shadow-2xl flex items-center gap-3 anim-up pointer-events-auto font-bold text-sm min-w-[300px] border-4 border-white/20 backdrop-blur-md`;
-            toast.innerHTML = `<i class="fas ${icon[type]}"></i> <span>${message}</span>`;
-            
+
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 pointer-events-auto font-semibold text-xs sm:text-sm min-w-[260px] max-w-[90vw] transition-all duration-300`;
+            toast.innerHTML = `<i class="fas ${icon[type] || icon.info}" aria-hidden="true"></i><span>${escapeCheckoutHtml(message)}</span>`;
+
             container.appendChild(toast);
-            
+
             setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-10');
-                toast.style.transition = 'all 0.5s ease';
-                setTimeout(() => toast.remove(), 500);
-            }, 3000);
+                toast.classList.add('opacity-0', 'translate-y-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
         }
 
         async function applyCoupon() {
-            const code = document.getElementById('coupon-code').value;
+            const code = document.getElementById('coupon-code').value.trim();
             const messageEl = document.getElementById('coupon-message');
-            const total = <?php echo $subtotal; ?>;
+            const subEl = document.getElementById('subtotal_display');
+            const liveSubtotal = subEl ? parseFloat(subEl.textContent.replace(/[^0-9.]/g, '')) : <?php echo (float)$subtotal; ?>;
 
-            if(!code) return;
+            if (!code) return;
 
             const formData = new FormData();
             formData.append('code', code);
-            formData.append('total', total);
+            formData.append('total', isNaN(liveSubtotal) ? <?php echo (float)$subtotal; ?> : liveSubtotal);
 
             const res = await fetch(BASE_URL + 'api/validate_coupon.php', { method: 'POST', body: formData });
             const data = await res.json();
 
-            if(data.success) {
-                messageEl.className = "text-[10px] font-bold mt-2 ml-2 text-green-500";
+            if (data.success) {
+                messageEl.className = 'text-xs font-semibold mt-2 text-emerald-700';
                 messageEl.textContent = data.message;
-                // Update summary dynamically
                 refreshCheckoutSummary();
             } else {
-                messageEl.className = "text-[10px] font-bold mt-2 ml-2 text-red-500";
+                messageEl.className = 'text-xs font-semibold mt-2 text-rose-600';
                 messageEl.textContent = data.message;
             }
         }
 
-        function goToStep(n) {
-            // Validate current step before proceeding
-            if (n === 2) {
-                const step1Inputs = document.querySelectorAll('#step-1 input[required]');
-                let valid = true;
-                let firstInvalid = null;
-                step1Inputs.forEach(input => {
-                    if (!input.checkValidity()) {
-                        input.classList.add('border-red-200', 'bg-red-50');
-                        valid = false;
-                        if (!firstInvalid) firstInvalid = input;
-                    } else {
-                        input.classList.remove('border-red-200', 'bg-red-50');
-                    }
-                });
-                if (!valid) {
-                    firstInvalid.reportValidity();
-                    return;
+        const SERVER_FIELD_ERRORS = <?php echo json_encode($field_errors, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+
+        const shippingState = {
+            zip: '',
+            serviceable: false,
+            loading: false,
+            error: ''
+        };
+        let shippingAbortController = null;
+
+        function normalizeIndianPhoneDigits(raw) {
+            const d = String(raw || '').replace(/\D+/g, '');
+            if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+            if (d.length === 11 && d.startsWith('0')) return d.slice(1);
+            return d;
+        }
+
+        function countAlphaChars(str) {
+            const m = String(str || '').match(/[a-zA-Z\u00C0-\u024F\u0900-\u097F]/g);
+            return m ? m.length : 0;
+        }
+
+        const SHIPPING_VALIDATORS = {
+            email(v) {
+                const s = v.trim();
+                if (!s) return 'Email address is required for order updates and invoices.';
+                if (s.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) {
+                    return 'Enter a valid email address (e.g. name@example.com).';
+                }
+                return '';
+            },
+            phone(v) {
+                const raw = v.trim();
+                if (!raw) return 'Mobile number is required for courier delivery.';
+                const d = normalizeIndianPhoneDigits(raw);
+                if (!/^[6-9][0-9]{9}$/.test(d) || /^(\d)\1{9}$/.test(d)) {
+                    return 'Enter a valid 10-digit Indian mobile number starting with 6–9.';
+                }
+                return '';
+            },
+            first_name(v) {
+                const s = v.trim().replace(/\s+/g, ' ');
+                if (!s) return 'First name is required.';
+                if (s.length < 2 || countAlphaChars(s) < 2 || /[0-9]/.test(s)) {
+                    return 'Enter a valid first name (letters only, at least 2 characters).';
+                }
+                return '';
+            },
+            last_name(v) {
+                const s = v.trim().replace(/\s+/g, ' ');
+                if (!s) return 'Last name is required.';
+                if (s.length < 2 || countAlphaChars(s) < 2 || /[0-9]/.test(s)) {
+                    return 'Enter a valid last name (letters only, at least 2 characters).';
+                }
+                return '';
+            },
+            address(v) {
+                const s = v.trim().replace(/\s+/g, ' ');
+                if (!s) return 'Street address is required.';
+                if (s.length < 8 || countAlphaChars(s) < 2) {
+                    return 'Enter a complete address (house/flat no., street & locality, min 8 characters).';
+                }
+                return '';
+            },
+            city(v) {
+                const s = v.trim().replace(/\s+/g, ' ');
+                if (!s) return 'City or town is required.';
+                if (s.length < 2 || countAlphaChars(s) < 2 || /[0-9]/.test(s)) {
+                    return 'Enter a valid city or town name.';
+                }
+                return '';
+            },
+            state(v) {
+                const s = v.trim().replace(/\s+/g, ' ');
+                if (!s) return 'State or Union Territory is required.';
+                if (s.length < 2 || countAlphaChars(s) < 2 || /[0-9]/.test(s)) {
+                    return 'Enter a valid State or Union Territory.';
+                }
+                return '';
+            },
+            zip(v) {
+                const s = v.trim();
+                if (!s) return '6-digit PIN code is required to calculate delivery.';
+                if (!/^[1-9][0-9]{5}$/.test(s)) {
+                    return 'Enter a valid 6-digit Indian PIN code (first digit 1–9).';
+                }
+                if (shippingState.zip === s && !shippingState.loading && shippingState.error) {
+                    return shippingState.error;
+                }
+                return '';
+            }
+        };
+
+        function setFieldVisualState(fieldKey, input, errorMsg, showErrors) {
+            const errEl = document.getElementById('err-' + fieldKey);
+            const validEl = document.getElementById('valid-' + fieldKey);
+            const hasVal = input.value.trim() !== '';
+
+            if (errorMsg && showErrors) {
+                input.classList.remove('border-slate-200', 'focus:border-[#004F42]', 'focus:ring-[#004F42]/10');
+                input.classList.add('border-rose-400', 'bg-rose-50/40', 'focus:border-rose-500', 'focus:ring-rose-500/15');
+                input.setAttribute('aria-invalid', 'true');
+                if (errEl) {
+                    errEl.textContent = errorMsg;
+                    errEl.classList.remove('hidden');
+                }
+                if (validEl) validEl.classList.add('hidden');
+            } else {
+                input.classList.remove('border-rose-400', 'bg-rose-50/40', 'focus:border-rose-500', 'focus:ring-rose-500/15');
+                input.classList.add('border-slate-200', 'focus:border-[#004F42]', 'focus:ring-[#004F42]/10');
+                input.removeAttribute('aria-invalid');
+                if (errEl) {
+                    errEl.textContent = '';
+                    errEl.classList.add('hidden');
+                }
+                if (validEl) {
+                    if (!errorMsg && hasVal) validEl.classList.remove('hidden');
+                    else validEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function validateCheckoutField(fieldKey, forceShow = false) {
+            const input = document.querySelector(`#step-1 [data-field="${fieldKey}"]`);
+            if (!input || !SHIPPING_VALIDATORS[fieldKey]) return true;
+            const err = SHIPPING_VALIDATORS[fieldKey](input.value);
+            const touched = input.dataset.touched === '1';
+            setFieldVisualState(fieldKey, input, err, forceShow || touched);
+            return err === '';
+        }
+
+        function validateAllStep1(markTouched = true) {
+            const keys = ['email', 'phone', 'first_name', 'last_name', 'address', 'city', 'state', 'zip'];
+            let firstInvalidInput = null;
+            let invalidCount = 0;
+
+            keys.forEach((key) => {
+                const input = document.querySelector(`#step-1 [data-field="${key}"]`);
+                if (!input) return;
+                if (markTouched) input.dataset.touched = '1';
+                const ok = validateCheckoutField(key, markTouched);
+                if (!ok) {
+                    invalidCount++;
+                    if (!firstInvalidInput) firstInvalidInput = input;
+                }
+            });
+
+            const banner = document.getElementById('step1-validation-banner');
+            const bannerText = document.getElementById('step1-validation-banner-text');
+            if (banner && bannerText) {
+                if (invalidCount > 0 && markTouched) {
+                    bannerText.textContent = invalidCount === 1
+                        ? 'Please fix the highlighted shipping field before continuing.'
+                        : `Please fix ${invalidCount} highlighted shipping fields before continuing.`;
+                    banner.classList.remove('hidden');
+                } else {
+                    banner.classList.add('hidden');
                 }
             }
 
-            // Clean up UI
+            return { valid: invalidCount === 0, firstInvalidInput };
+        }
+
+        function updateStep2AddressPreview() {
+            const form = document.getElementById('checkout-form');
+            const nameEl = document.getElementById('preview-ship-name');
+            const lineEl = document.getElementById('preview-ship-line');
+            if (!form || !nameEl || !lineEl) return;
+
+            const fullName = `${form.first_name.value.trim()} ${form.last_name.value.trim()}`.trim();
+            const phone = form.phone.value.trim();
+            nameEl.textContent = fullName + (phone ? ` (${phone})` : '');
+            lineEl.textContent = [form.address.value.trim(), form.city.value.trim(), form.state.value.trim(), form.zip.value.trim()]
+                .filter(Boolean)
+                .join(', ');
+        }
+
+        function goToStep(n) {
+            if (n === 2) {
+                const check = validateAllStep1(true);
+                if (!check.valid) {
+                    if (check.firstInvalidInput) {
+                        check.firstInvalidInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        setTimeout(() => check.firstInvalidInput.focus(), 180);
+                    }
+                    return;
+                }
+                const zip = document.getElementById('zip_input').value.trim();
+                if (shippingState.loading && shippingState.zip === zip) {
+                    showToast('Checking courier availability for your PIN code...', 'info');
+                    return;
+                }
+                if (shippingState.zip === zip && !shippingState.serviceable) {
+                    validateCheckoutField('zip', true);
+                    document.getElementById('zip_input').focus();
+                    return;
+                }
+                updateStep2AddressPreview();
+            }
+
             document.querySelectorAll('.checkout-step').forEach(s => s.classList.remove('active'));
             document.getElementById('step-' + n).classList.add('active');
 
-            // Update Progress Bar
+            const ind2Badge = document.querySelector('#indicator-2 .step-badge');
+            const ind2Label = document.querySelector('#indicator-2 .step-label');
+            const line1 = document.getElementById('line-1');
+
             if (n === 2) {
-                document.getElementById('indicator-2').querySelector('.w-10').classList.replace('bg-gray-100', 'bg-[#24B25D]');
-                document.getElementById('indicator-2').querySelector('.w-10').classList.replace('text-gray-400', 'text-white');
-                document.getElementById('indicator-2').querySelector('.w-10').classList.add('shadow-lg', 'shadow-green-100');
-                document.getElementById('indicator-2').querySelector('span').classList.replace('text-gray-400', 'text-gray-900');
-                document.getElementById('line-1').classList.replace('bg-gray-200', 'bg-[#24B25D]');
+                if (ind2Badge) {
+                    ind2Badge.className = 'step-badge w-8 h-8 rounded-lg bg-[#004F42] text-[#19DC7E] flex items-center justify-center text-xs font-bold tabular-nums transition-colors';
+                }
+                if (ind2Label) {
+                    ind2Label.className = 'step-label font-heading font-bold text-xs sm:text-sm text-slate-900 transition-colors';
+                }
+                if (line1) line1.className = 'h-0.5 flex-1 max-w-[80px] bg-[#004F42] rounded-full transition-colors';
             } else {
-                document.getElementById('indicator-2').querySelector('.w-10').classList.replace('bg-[#24B25D]', 'bg-gray-100');
-                document.getElementById('indicator-2').querySelector('.w-10').classList.replace('text-white', 'text-gray-400');
-                document.getElementById('indicator-2').querySelector('.w-10').classList.remove('shadow-lg', 'shadow-green-100');
-                document.getElementById('indicator-2').querySelector('span').classList.replace('text-gray-900', 'text-gray-400');
-                document.getElementById('line-1').classList.replace('bg-[#24B25D]', 'bg-gray-200');
+                if (ind2Badge) {
+                    ind2Badge.className = 'step-badge w-8 h-8 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center text-xs font-bold tabular-nums transition-colors';
+                }
+                if (ind2Label) {
+                    ind2Label.className = 'step-label font-heading font-bold text-xs sm:text-sm text-slate-400 transition-colors';
+                }
+                if (line1) line1.className = 'h-0.5 flex-1 max-w-[80px] bg-slate-200 rounded-full transition-colors';
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -928,12 +1349,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
 
         document.getElementById('checkout-form').addEventListener('submit', async function(e) {
             e.preventDefault();
+
+            const check = validateAllStep1(true);
+            if (!check.valid) {
+                goToStep(1);
+                return;
+            }
             
             if (isProcessing) return;
             isProcessing = true;
 
             const form = this;
-            const method = form.payment_method.value;
+            const method = form.payment_method ? form.payment_method.value : 'cod';
 
             // Show Overlay
             const overlay = document.getElementById('processing-overlay');
@@ -941,23 +1368,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             overlay.classList.add('flex');
 
             if (method === 'razorpay') {
+                async function redirectPaymentIncomplete(internalId, orderNum, status, reason, errorCode = '', paymentId = '') {
+                    try {
+                        const failFd = new FormData();
+                        failFd.append('internal_id', internalId || '');
+                        failFd.append('status', status || 'cancelled');
+                        failFd.append('reason', reason || '');
+                        failFd.append('error_code', errorCode || '');
+                        failFd.append('razorpay_payment_id', paymentId || '');
+
+                        const fRes = await fetch(BASE_URL + 'api/razorpay.php?action=mark_failed', { method: 'POST', body: failFd });
+                        const fData = await fRes.json();
+                        if (fData && fData.redirect_url) {
+                            window.location.href = fData.redirect_url;
+                            return;
+                        }
+                    } catch (err) {
+                        console.error('Failed to record incomplete payment:', err);
+                    }
+                    let fallbackUrl = BASE_URL + 'payment-failed?status=' + encodeURIComponent(status || 'cancelled');
+                    if (internalId) fallbackUrl += '&id=' + encodeURIComponent(internalId);
+                    if (orderNum) fallbackUrl += '&num=' + encodeURIComponent(orderNum);
+                    window.location.href = fallbackUrl;
+                }
+
                 try {
-                    // 1. Create Order on Server
                     const fd = new FormData(form);
-                    // Add shipping cost explicitly just in case
                     fd.append('shipping_cost', document.getElementById('shipping_cost_input').value);
 
                     const res = await fetch(BASE_URL + 'api/razorpay.php?action=create_order', { method: 'POST', body: fd });
                     const rData = await res.json();
 
                     if (!rData.success) {
-                        alert("Razorpay Error: " + rData.message);
+                        showToast("Razorpay Error: " + (rData.message || 'Unable to initialize payment'), 'error');
                         overlay.classList.add('hidden');
+                        overlay.classList.remove('flex');
                         isProcessing = false;
                         return false;
                     }
 
-                    // 2. Open Razorpay
+                    let paymentCompleted = false;
+                    let gatewayFailure = null;
+
                     const options = {
                         "key": rData.key,
                         "amount": rData.amount,
@@ -966,35 +1418,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                         "description": rData.description,
                         "image": BASE_URL + "assets/images/logo.svg",
                         "order_id": rData.order_id,
-                        "handler": async function (response){
-                            // 3. Verify Payment
+                        "handler": async function (response) {
+                            paymentCompleted = true;
                             const vfd = new FormData();
                             vfd.append('razorpay_order_id', response.razorpay_order_id);
                             vfd.append('razorpay_payment_id', response.razorpay_payment_id);
                             vfd.append('razorpay_signature', response.razorpay_signature);
 
-                            const vRes = await fetch(BASE_URL + 'api/razorpay.php?action=verify_payment', { method: 'POST', body: vfd });
-                            const vData = await vRes.json();
+                            try {
+                                const vRes = await fetch(BASE_URL + 'api/razorpay.php?action=verify_payment', { method: 'POST', body: vfd });
+                                const vData = await vRes.json();
 
-                            if (vData.success) {
-                                // Add payment ID and internal ID to form and submit
-                                const payIdInput = document.createElement('input');
-                                payIdInput.type = 'hidden';
-                                payIdInput.name = 'razorpay_payment_id';
-                                payIdInput.value = response.razorpay_payment_id;
-                                form.appendChild(payIdInput);
+                                if (vData.success) {
+                                    const payIdInput = document.createElement('input');
+                                    payIdInput.type = 'hidden';
+                                    payIdInput.name = 'razorpay_payment_id';
+                                    payIdInput.value = response.razorpay_payment_id;
+                                    form.appendChild(payIdInput);
 
-                                const internalIdInput = document.createElement('input');
-                                internalIdInput.type = 'hidden';
-                                internalIdInput.name = 'existing_order_id';
-                                internalIdInput.value = rData.internal_id;
-                                form.appendChild(internalIdInput);
-                                
-                                form.submit();
-                            } else {
-                                alert("Verification Failed: " + vData.message);
-                                overlay.classList.add('hidden');
-                                isProcessing = false;
+                                    const internalIdInput = document.createElement('input');
+                                    internalIdInput.type = 'hidden';
+                                    internalIdInput.name = 'existing_order_id';
+                                    internalIdInput.value = rData.internal_id;
+                                    form.appendChild(internalIdInput);
+
+                                    form.submit();
+                                } else {
+                                    await redirectPaymentIncomplete(
+                                        rData.internal_id,
+                                        rData.order_number,
+                                        'verification_failed',
+                                        vData.message || 'Payment signature verification failed.',
+                                        '',
+                                        response.razorpay_payment_id || ''
+                                    );
+                                }
+                            } catch (verifyErr) {
+                                await redirectPaymentIncomplete(
+                                    rData.internal_id,
+                                    rData.order_number,
+                                    'verification_failed',
+                                    'Network error while verifying payment.',
+                                    '',
+                                    response.razorpay_payment_id || ''
+                                );
                             }
                         },
                         "prefill": {
@@ -1002,89 +1469,180 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                             "email": form.email.value,
                             "contact": form.phone.value
                         },
-                        "theme": { "color": rData.color },
+                        "theme": { "color": rData.color || "#004F42" },
                         "modal": {
-                            "ondismiss": function(){
-                                overlay.classList.add('hidden');
+                            "ondismiss": async function() {
+                                if (paymentCompleted) return;
+                                const failStatus = gatewayFailure ? 'failed' : 'cancelled';
+                                const failReason = gatewayFailure
+                                    ? gatewayFailure.reason
+                                    : 'Payment window was closed before completing payment.';
+                                await redirectPaymentIncomplete(
+                                    rData.internal_id,
+                                    rData.order_number,
+                                    failStatus,
+                                    failReason,
+                                    gatewayFailure ? gatewayFailure.code : '',
+                                    gatewayFailure ? gatewayFailure.payment_id : ''
+                                );
                             }
                         }
                     };
                     const rzp = new Razorpay(options);
+                    rzp.on('payment.failed', function (response) {
+                        const errObj = response && response.error ? response.error : {};
+                        gatewayFailure = {
+                            reason: errObj.description || errObj.reason || 'Payment failed at gateway.',
+                            code: errObj.code || errObj.reason || '',
+                            payment_id: (errObj.metadata && errObj.metadata.payment_id) ? errObj.metadata.payment_id : ''
+                        };
+                    });
                     rzp.open();
                     return false;
                 } catch (err) {
                     console.error(err);
-                    alert("Something went wrong with Razorpay.");
+                    showToast("Unable to connect to Razorpay. Please try again.", 'error');
                     overlay.classList.add('hidden');
+                    overlay.classList.remove('flex');
+                    isProcessing = false;
                     return false;
                 }
             } else {
-                // COD or other direct methods
                 form.submit();
             }
         });
 
-        // Radio click visual enhancer
-        document.querySelectorAll('.payment-radio').forEach(radio => {
-            radio.addEventListener('change', () => {
-                document.querySelectorAll('.check-dot').forEach(dot => dot.classList.add('opacity-0', 'scale-0'));
-                if(radio.checked) {
-                    radio.parentElement.querySelector('.check-dot').classList.remove('opacity-0', 'scale-0');
-                }
-            });
-        });
+        // Sync payment CTA wording and helper tip with selected method
+        function syncPaymentSelectionUI() {
+            const checked = document.querySelector('.payment-radio:checked');
+            if (!checked) return;
+            const isOnline = checked.value === 'razorpay';
+            const ctaLabel = document.getElementById('pay-cta-label');
+            const ctaIcon = document.getElementById('pay-cta-icon');
+            const helperIcon = document.getElementById('payment-helper-icon');
+            const helperText = document.getElementById('payment-helper-text');
 
-        // Initialize dots for checked radios
-        document.querySelectorAll('.payment-radio:checked').forEach(radio => {
-             radio.parentElement.querySelector('.check-dot').classList.remove('opacity-0', 'scale-0');
+            if (ctaLabel) ctaLabel.textContent = isOnline ? 'Pay Now' : 'Confirm COD Order';
+            if (ctaIcon) ctaIcon.className = 'fas ' + (isOnline ? 'fa-lock' : 'fa-check-circle') + ' text-xs text-[#19DC7E]';
+            if (helperIcon) helperIcon.className = 'fas ' + (isOnline ? 'fa-shield-halved' : 'fa-box-open') + ' text-[#004F42] shrink-0';
+            if (helperText) {
+                helperText.textContent = isOnline
+                    ? 'Instant checkout via Razorpay — UPI apps open directly on mobile.'
+                    : 'Almost yours — just keep cash or UPI ready when your snack box knocks.';
+            }
+        }
+
+        document.querySelectorAll('.payment-radio').forEach(radio => {
+            radio.addEventListener('change', syncPaymentSelectionUI);
         });
+        syncPaymentSelectionUI();
+
+        function setPinStatusBadge(type, text) {
+            const el = document.getElementById('pin-service-status');
+            if (!el) return;
+            if (!text) {
+                el.textContent = '';
+                el.className = 'text-[11px] font-semibold';
+                return;
+            }
+            const styles = {
+                loading: 'text-[11px] font-semibold text-slate-500',
+                ok: 'text-[11px] font-semibold text-emerald-700',
+                error: 'text-[11px] font-semibold text-rose-600'
+            };
+            el.className = styles[type] || styles.loading;
+            el.innerHTML = type === 'ok'
+                ? `<i class="fas fa-circle-check mr-1" aria-hidden="true"></i>${escapeCheckoutHtml(text)}`
+                : (type === 'error'
+                    ? `<i class="fas fa-circle-exclamation mr-1" aria-hidden="true"></i>${escapeCheckoutHtml(text)}`
+                    : `<i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>${escapeCheckoutHtml(text)}`);
+        }
 
         async function fetchShippingMethods() {
-            const zip = document.getElementById('zip_input').value;
-            const container = document.getElementById('shipping-methods-container');
+            const zipInput = document.getElementById('zip_input');
+            const zip = zipInput ? zipInput.value.trim() : '';
             const list = document.getElementById('shipping-methods-list');
-            
-            if (zip.length < 6) return;
 
-            list.innerHTML = '<div class="p-4 text-center text-gray-400 font-bold"><i class="fas fa-spinner fa-spin mr-2"></i> Calculating shipping...</div>';
-            container.classList.remove('hidden');
+            if (!list) return;
+
+            if (shippingAbortController) shippingAbortController.abort();
+
+            if (!/^[1-9][0-9]{5}$/.test(zip)) {
+                shippingState.zip = zip;
+                shippingState.serviceable = false;
+                shippingState.loading = false;
+                shippingState.error = '';
+                setPinStatusBadge('', '');
+                list.innerHTML = `<div class="p-3.5 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500 flex items-center gap-2.5">
+                    <i class="fas fa-circle-info text-slate-400 shrink-0" aria-hidden="true"></i>
+                    <span>Enter your 6-digit PIN code above to check courier availability and delivery rates.</span>
+                </div>`;
+                return;
+            }
+
+            shippingAbortController = new AbortController();
+            shippingState.zip = zip;
+            shippingState.serviceable = false;
+            shippingState.loading = true;
+            shippingState.error = '';
+            setPinStatusBadge('loading', 'Checking PIN...');
+            list.innerHTML = '<div class="p-3.5 text-center text-xs text-slate-500 font-medium bg-slate-50 rounded-xl border border-slate-200/70"><i class="fas fa-spinner fa-spin mr-2 text-[#004F42]"></i>Calculating shipping options...</div>';
 
             const formData = new FormData();
             formData.append('pincode', zip);
 
             try {
-                const res = await fetch(BASE_URL + 'api/shipping.php', { method: 'POST', body: formData });
+                const res = await fetch(BASE_URL + 'api/shipping.php', {
+                    method: 'POST',
+                    body: formData,
+                    signal: shippingAbortController.signal
+                });
                 const data = await res.json();
 
-                if (data.success && data.methods.length > 0) {
+                shippingState.loading = false;
+
+                if (data.success && data.methods && data.methods.length > 0) {
+                    shippingState.serviceable = true;
+                    shippingState.error = '';
+                    setPinStatusBadge('ok', 'Delivery available');
+
                     let html = '';
                     data.methods.forEach((m, idx) => {
                         html += `
                             <div class="relative">
-                                <input type="radio" name="ship_method_radio" value="${m.id}" id="ship-${m.id}" ${idx === 0 ? 'checked' : ''} 
+                                <input type="radio" name="ship_method_radio" value="${m.id}" id="ship-${m.id}" ${idx === 0 ? 'checked' : ''}
                                     onchange="selectShippingMethod(${m.id}, ${m.cost})" class="hidden peer">
-                                <label for="ship-${m.id}" class="flex items-center justify-between p-4 bg-gray-50 rounded-2xl border-2 border-transparent peer-checked:border-[#24B25D] peer-checked:bg-green-50 transition-all cursor-pointer hover:bg-gray-100">
+                                <label for="ship-${m.id}" class="flex items-center justify-between gap-3 p-3.5 sm:p-4 bg-slate-50 rounded-xl border border-slate-200 peer-checked:border-[#004F42] peer-checked:bg-emerald-50/60 transition-colors cursor-pointer hover:bg-slate-100/70">
                                     <div>
-                                        <p class="font-black text-xs uppercase tracking-widest text-gray-900">${m.display_name}</p>
-                                        <p class="text-[10px] text-gray-500 font-medium">Estimated arrival in ${m.min_days}-${m.max_days} days</p>
+                                        <p class="font-heading font-bold text-xs sm:text-sm text-slate-900">${escapeCheckoutHtml(m.display_name)}</p>
+                                        <p class="text-[11px] text-slate-500 mt-0.5 tabular-nums">Estimated delivery in ${m.min_days}-${m.max_days} days</p>
                                     </div>
-                                    <div class="text-right">
-                                        <p class="font-black text-lg text-gray-900 leading-none">${m.cost == 0 ? '<span class="text-green-500">FREE</span>' : '₹' + m.cost}</p>
+                                    <div class="text-right shrink-0">
+                                        <p class="font-heading font-bold text-sm sm:text-base text-slate-900 tabular-nums">${m.cost == 0 ? '<span class="text-emerald-700">Free</span>' : '₹' + Number(m.cost).toLocaleString('en-IN')}</p>
                                     </div>
                                 </label>
                             </div>
                         `;
                     });
                     list.innerHTML = html;
-                    // Select first by default
                     selectShippingMethod(data.methods[0].id, data.methods[0].cost);
+                    validateCheckoutField('zip', false);
                 } else {
-                    list.innerHTML = `<div class="p-4 bg-red-50 text-red-500 rounded-2xl font-bold text-xs uppercase tracking-widest">
-                        <i class="fas fa-exclamation-triangle mr-2"></i> ${data.message || 'No shipping available for this zone'}
+                    shippingState.serviceable = false;
+                    shippingState.error = data.message || 'Delivery is not available for this PIN code.';
+                    setPinStatusBadge('error', 'Not serviceable');
+                    list.innerHTML = `<div class="p-3.5 bg-rose-50 text-rose-700 border border-rose-200/80 rounded-xl font-semibold text-xs flex items-center gap-2">
+                        <i class="fas fa-circle-exclamation shrink-0"></i><span>${escapeCheckoutHtml(shippingState.error)}</span>
                     </div>`;
+                    validateCheckoutField('zip', true);
                 }
             } catch (e) {
-                list.innerHTML = '<div class="p-4 bg-red-50 text-red-500 rounded-2xl font-bold text-xs uppercase tracking-widest">Error fetching methods</div>';
+                if (e && e.name === 'AbortError') return;
+                shippingState.loading = false;
+                shippingState.serviceable = false;
+                shippingState.error = 'Unable to verify delivery for this PIN code. Please retry.';
+                setPinStatusBadge('error', 'Lookup failed');
+                list.innerHTML = '<div class="p-3.5 bg-rose-50 text-rose-700 border border-rose-200/80 rounded-xl font-semibold text-xs">Unable to load shipping methods.</div>';
             }
         }
 
@@ -1131,43 +1689,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                 if (result.success) {
                     const d = result.data;
                     document.getElementById('order-items-container').innerHTML = d.items_html;
-                    document.getElementById('subtotal_display').textContent = '₹' + d.subtotal;
-                    document.getElementById('tax_display').textContent = '₹' + d.tax;
-                    document.getElementById('grand_total_display').textContent = '₹' + d.total;
-                    document.getElementById('tax_perc_label').textContent = `Processing Tax (${d.tax_perc}%)`;
-                    
-                    // Update Shipping Display
+                    document.getElementById('subtotal_display').textContent = '₹' + Number(d.subtotal).toLocaleString('en-IN');
+                    document.getElementById('tax_display').textContent = '₹' + Number(d.tax).toLocaleString('en-IN');
+                    document.getElementById('grand_total_display').textContent = '₹' + Number(d.total).toLocaleString('en-IN');
+                    const mobTotal = document.getElementById('mobile-total-mirror');
+                    if (mobTotal) mobTotal.textContent = '₹' + Number(d.total).toLocaleString('en-IN');
+                    const btnTotal = document.getElementById('btn-total-mirror');
+                    if (btnTotal) btnTotal.textContent = '₹' + Number(d.total).toLocaleString('en-IN');
+                    const mobCount = document.getElementById('mobile-count-mirror');
+                    if (mobCount && typeof d.total_qty !== 'undefined') mobCount.textContent = d.total_qty;
+                    document.getElementById('tax_perc_label').textContent = `Processing tax (${d.tax_perc}%)`;
+
                     const shipEl = document.getElementById('shipping_display');
                     if (d.shipping_method_id > 0) {
-                        shipEl.innerHTML = d.shipping == 0 ? '<span class="text-green-500">FREE</span>' : '₹' + d.shipping;
+                        shipEl.innerHTML = d.shipping == 0 ? '<span class="text-emerald-700 font-semibold">Free</span>' : '₹' + Number(d.shipping).toLocaleString('en-IN');
                     } else {
-                        shipEl.innerHTML = '<span class="text-gray-300">Enter Zip</span>';
+                        shipEl.innerHTML = '<span class="text-slate-400 font-normal text-xs">Enter PIN code</span>';
                     }
-                    
-                    // Update Discounts
+
                     let discountsHtml = '';
                     if (d.coupon_discount > 0) {
                         discountsHtml += `
-                            <div class="flex justify-between items-center text-sm font-medium text-[#24B25D]">
-                                <span>Coupon Discount (${d.coupon_code})</span>
-                                <span class="font-bold">- ₹${d.coupon_discount}</span>
+                            <div class="flex justify-between items-center text-emerald-700 font-medium">
+                                <span>Coupon (${escapeCheckoutHtml(d.coupon_code)})</span>
+                                <span class="font-semibold">- ₹${Number(d.coupon_discount).toLocaleString('en-IN')}</span>
                             </div>`;
                     }
                     if (d.affiliate_discount > 0) {
                         discountsHtml += `
-                            <div class="flex justify-between items-center text-sm font-medium text-[#24B25D]">
-                                <span class="flex items-center gap-1"><i class="fas fa-bolt text-[10px]"></i> Creator Discount (@${d.affiliate_code})</span>
-                                <span class="font-bold">- ₹${d.affiliate_discount}</span>
+                            <div class="flex justify-between items-center text-emerald-700 font-medium">
+                                <span class="inline-flex items-center gap-1"><i class="fas fa-bolt text-[10px]" aria-hidden="true"></i> Creator Discount (@${escapeCheckoutHtml(d.affiliate_code)})</span>
+                                <span class="font-semibold">- ₹${Number(d.affiliate_discount).toLocaleString('en-IN')}</span>
                             </div>`;
                     }
                     document.getElementById('discounts-container').innerHTML = discountsHtml;
-                    
-                    // Stock Error Warning
+
                     if (d.has_stock_error) {
                         showToast(d.stock_message, 'warning');
                     }
 
-                    // Also refresh suggestions in modal to reflect new cart state
                     fetchSuggestions();
                 } else if (result.message === 'Cart is empty') {
                     window.location.href = BASE_URL + 'shop';
@@ -1201,7 +1761,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         async function fetchSuggestions() {
             const slider = document.getElementById('suggestions-slider');
             if(!slider) return;
-            slider.innerHTML = '<div class="w-full py-20 text-center"><i class="fas fa-spinner fa-spin text-4xl text-[#24B25D]"></i></div>';
+            slider.innerHTML = '<div class="w-full py-14 text-center"><i class="fas fa-spinner fa-spin text-2xl text-[#004F42]"></i></div>';
             
             try {
                 const res = await fetch(BASE_URL + 'api/get_suggestions.php');
@@ -1213,26 +1773,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     data.products.forEach(p => {
                         const isOutOfStock = parseInt(p.stock || 0) <= 0;
                         const isLowStock = parseInt(p.stock || 0) > 0 && parseInt(p.stock || 0) < 5;
-                        const productUrl = `${BASE_URL}product/${p.slug || p.id}`;
+                        const cleanName = escapeCheckoutHtml(p.name);
+                        const imgSrc = escapeCheckoutHtml(BASE_URL + String(p.image || '').replace(/^(\.\/|\/)/, ''));
+                        const fallbackSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Crect fill='%23f1f5f9' width='160' height='160'/%3E%3C/svg%3E";
                         html += `
-                            <div class="flex-none w-[140px] md:w-[160px] snap-start bg-white rounded-[20px] md:rounded-[24px] p-3 md:p-4 shadow-sm border-2 border-white hover:border-[#24B25D] hover:shadow-xl transition-all duration-300 group">
-                                <div class="aspect-square bg-gray-50 rounded-xl md:rounded-2xl mb-4 md:mb-5 overflow-hidden relative ${isOutOfStock ? 'grayscale' : ''}">
-                                    <img src="${BASE_URL}${p.image.replace(/^(\.\/|\/)/, '')}" class="w-full h-full object-contain group-hover:scale-110 transition duration-500" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect fill=%22%23f3f4f6%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%23d1d5db%22 font-family=%22sans-serif%22 font-size=%2224%22%3ENo Image%3C/text%3E%3C/svg%3E'">
-                                    <div class="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors"></div>
-                                    ${isOutOfStock ? '<div class="absolute inset-0 bg-white/60 flex items-center justify-center font-black text-xs text-red-500 uppercase tracking-widest">Sold Out</div>' : ''}
-                                    ${isLowStock ? '<div class="absolute top-3 left-3 bg-amber-500 text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-tighter">Only ' + p.stock + ' Left</div>' : ''}
+                            <div class="flex-none w-[160px] sm:w-[175px] snap-start bg-white rounded-2xl p-3 border border-slate-200/80 hover:border-[#004F42] shadow-sm transition-colors flex flex-col">
+                                <div class="aspect-square bg-slate-50 rounded-xl mb-3 overflow-hidden relative ${isOutOfStock ? 'grayscale opacity-60' : ''}">
+                                    <img src="${imgSrc}" class="w-full h-full object-contain p-1.5" onerror="this.onerror=null;this.src='${fallbackSvg}'" alt="${cleanName}">
+                                    ${isOutOfStock ? '<div class="absolute inset-0 bg-white/70 flex items-center justify-center font-bold text-xs text-rose-600">Sold out</div>' : ''}
+                                    ${isLowStock ? '<span class="absolute top-2 left-2 bg-amber-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded-md tabular-nums">Only ' + parseInt(p.stock, 10) + ' left</span>' : ''}
                                 </div>
-                                <h4 class="font-black text-sm md:text-base text-gray-900 mb-1 line-clamp-1 font-heading ${isOutOfStock ? 'opacity-50' : ''}">${p.name}</h4>
-                                <div class="flex items-center justify-between mt-2 md:mt-3">
-                                    <div class="flex flex-col">
-                                        <span class="text-[8px] md:text-[9px] font-black text-gray-300 uppercase tracking-widest">Price</span>
-                                        <span class="font-black text-base md:text-lg text-gray-900 tracking-tighter">₹${p.price}</span>
-                                    </div>
-                                    <button 
-                                        onclick="addToCartFromModal(${p.id}, this)" 
+                                <h4 class="font-heading font-bold text-xs sm:text-sm text-slate-900 mb-2 line-clamp-1">${cleanName}</h4>
+                                <div class="mt-auto flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                    <span class="font-heading font-bold text-sm text-[#004F42] tabular-nums">₹${Number(p.price).toLocaleString('en-IN')}</span>
+                                    <button type="button"
+                                        onclick="addToCartFromModal(${parseInt(p.id, 10)}, this)"
                                         ${isOutOfStock ? 'disabled' : ''}
-                                        class="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl ${isOutOfStock ? 'bg-gray-100 text-gray-300' : 'bg-black text-[#24B25D] hover:bg-[#24B25D] hover:text-black hover:rotate-6'} transition-all shadow-lg flex items-center justify-center">
-                                        <i class="fas fa-plus text-[10px] md:text-xs"></i>
+                                        aria-label="Add ${cleanName}"
+                                        class="w-8 h-8 rounded-lg ${isOutOfStock ? 'bg-slate-100 text-slate-300 cursor-not-allowed' : 'bg-[#004F42] hover:bg-[#003b31] text-white cursor-pointer'} transition-colors flex items-center justify-center shrink-0">
+                                        <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>
                                     </button>
                                 </div>
                             </div>
@@ -1240,18 +1799,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     });
                     slider.innerHTML = html;
                 } else {
-                    slider.innerHTML = '<div class="w-full py-20 text-center"><p class="text-gray-400 font-bold uppercase tracking-widest text-xs">No suggestions for now</p></div>';
+                    slider.innerHTML = '<div class="w-full py-14 text-center text-slate-400 text-xs font-medium">No suggestions right now.</div>';
                 }
             } catch (e) {
                 console.error("Fetch suggestions failed", e);
-                slider.innerHTML = '<div class="w-full py-20 text-center"><p class="text-red-400 font-bold uppercase tracking-widest text-xs">Error loading snacks</p><button onclick="fetchSuggestions()" class="mt-4 text-xs font-black underline uppercase text-gray-500">Retry</button></div>';
+                slider.innerHTML = '<div class="w-full py-14 text-center"><p class="text-rose-600 font-semibold text-xs mb-2">Error loading suggestions</p><button type="button" onclick="fetchSuggestions()" class="text-xs font-semibold text-[#004F42] hover:underline">Retry</button></div>';
             }
         }
 
         async function addToCartFromModal(pid, btn) {
             const icon = btn.querySelector('i');
             const originalClass = icon.className;
-            icon.className = 'fas fa-spinner fa-spin';
+            icon.className = 'fas fa-spinner fa-spin text-[11px]';
             btn.disabled = true;
 
             const formData = new FormData();
@@ -1261,26 +1820,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             try {
                 const res = await fetch(BASE_URL + 'api/cart.php?action=add', { method: 'POST', body: formData });
                 const data = await res.json();
-                
+
                 if (data.success) {
-                    icon.className = 'fas fa-check';
-                    btn.classList.replace('bg-black', 'bg-green-500');
-                    btn.classList.replace('text-[#24B25D]', 'text-white');
-                    
-                    // Refresh summary dynamically without closing modal
+                    icon.className = 'fas fa-check text-[11px]';
+                    btn.classList.remove('bg-[#004F42]', 'hover:bg-[#003b31]');
+                    btn.classList.add('bg-emerald-600');
                     refreshCheckoutSummary();
-                    
-                    // Reset button after 2 seconds
+
                     setTimeout(() => {
-                        icon.className = 'fas fa-plus';
-                        btn.classList.replace('bg-green-500', 'bg-black');
-                        btn.classList.replace('text-white', 'text-[#24B25D]');
+                        icon.className = 'fas fa-plus text-[11px]';
+                        btn.classList.remove('bg-emerald-600');
+                        btn.classList.add('bg-[#004F42]', 'hover:bg-[#003b31]');
                         btn.disabled = false;
-                    }, 2000);
+                    }, 1500);
                 } else {
                     icon.className = originalClass;
                     btn.disabled = false;
-                    showToast(data.message, 'error');
+                    showToast(data.message || 'Unable to add item', 'error');
                 }
             } catch (e) {
                 icon.className = originalClass;
@@ -1291,11 +1847,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         }
     </script>
     <script>
-        // Auto-fetch shipping if zip is already filled (Magic Checkout)
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', async () => {
+            const fields = document.querySelectorAll('#step-1 [data-field]');
+            fields.forEach((input) => {
+                const key = input.getAttribute('data-field');
+                if (!key) return;
+
+                input.addEventListener('input', () => {
+                    if (key === 'phone') {
+                        input.value = input.value.replace(/[^0-9+\s\-]/g, '');
+                    } else if (key === 'zip') {
+                        input.value = input.value.replace(/[^0-9]/g, '').slice(0, 6);
+                        fetchShippingMethods();
+                    }
+                    validateCheckoutField(key, false);
+                });
+
+                input.addEventListener('blur', () => {
+                    if (key === 'email') {
+                        input.value = input.value.trim().toLowerCase();
+                    } else if (key !== 'zip') {
+                        input.value = input.value.trim().replace(/\s+/g, ' ');
+                    }
+                    input.dataset.touched = '1';
+                    validateCheckoutField(key, true);
+                });
+
+                // Show green check quietly on valid pre-filled Magic Checkout values
+                if (input.value.trim() !== '') {
+                    validateCheckoutField(key, false);
+                }
+            });
+
+            // Re-hydrate any server-returned validation errors
+            const hasServerErrors = SERVER_FIELD_ERRORS && typeof SERVER_FIELD_ERRORS === 'object' && Object.keys(SERVER_FIELD_ERRORS).length > 0;
+            if (hasServerErrors) {
+                Object.keys(SERVER_FIELD_ERRORS).forEach((k) => {
+                    const input = document.querySelector(`#step-1 [data-field="${k}"]`);
+                    if (input) {
+                        input.dataset.touched = '1';
+                        setFieldVisualState(k, input, SERVER_FIELD_ERRORS[k], true);
+                    }
+                });
+                const banner = document.getElementById('step1-validation-banner');
+                if (banner) banner.classList.remove('hidden');
+            }
+
             const zipInput = document.getElementById('zip_input');
-            if(zipInput && zipInput.value.trim().length >= 6) {
-                 fetchShippingMethods();
+            if (zipInput && zipInput.value.trim().length === 6) {
+                await fetchShippingMethods();
+            }
+
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('step') === 'payment' && !hasServerErrors) {
+                const step1Res = validateAllStep1(false);
+                const zipReady = !zipInput || shippingState.serviceable;
+                if (step1Res && step1Res.valid && zipReady && typeof goToStep === 'function') {
+                    goToStep(2);
+                }
             }
         });
     </script>

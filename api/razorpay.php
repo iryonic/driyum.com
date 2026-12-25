@@ -13,7 +13,19 @@ $action = $_GET['action'] ?? '';
 if ($action === 'create_order') {
     // Recalculate Total on Server to prevent tampering
     require_once '../includes/functions.php';
+    require_once '../includes/checkout_validation.php';
     $conn = get_db_connection();
+
+    $val_res = driyum_validate_shipping_data($_POST);
+    if (!$val_res['valid']) {
+        echo json_encode([
+            'success' => false,
+            'message' => $val_res['summary_error'] ?: 'Please complete all required shipping fields accurately.',
+            'errors' => $val_res['errors'],
+        ]);
+        exit;
+    }
+    $clean_ship = $val_res['clean'];
     
     if (empty($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
         echo json_encode(['success' => false, 'message' => 'Cart is empty.']);
@@ -51,14 +63,14 @@ if ($action === 'create_order') {
     $api = new Api(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET);
 
     try {
-        $first_name = sanitize_input($_POST['first_name'] ?? '');
-        $last_name = sanitize_input($_POST['last_name'] ?? '');
-        $email = sanitize_input($_POST['email'] ?? '');
-        $phone = sanitize_input($_POST['phone'] ?? '');
-        $address = sanitize_input($_POST['address'] ?? '');
-        $city = sanitize_input($_POST['city'] ?? '');
-        $state = sanitize_input($_POST['state'] ?? '');
-        $zip_code = sanitize_input($_POST['zip'] ?? '');
+        $first_name = sanitize_input($clean_ship['first_name']);
+        $last_name = sanitize_input($clean_ship['last_name']);
+        $email = sanitize_input($clean_ship['email']);
+        $phone = sanitize_input($clean_ship['phone']);
+        $address = sanitize_input($clean_ship['address']);
+        $city = sanitize_input($clean_ship['city']);
+        $state = sanitize_input($clean_ship['state']);
+        $zip_code = sanitize_input($clean_ship['zip']);
         $shipping_method_id = (int)($_POST['shipping_method_id'] ?? 0);
 
         $order_number = 'ORD-' . strtoupper(uniqid());
@@ -117,10 +129,21 @@ if ($action === 'create_order') {
 
         $razorpayOrder = $api->order->create($orderData);
 
+        $_SESSION['checkout_guest_form'] = $clean_ship;
+        $_SESSION['last_payment_issue'] = [
+            'order_id' => $internal_order_id,
+            'order_number' => $order_number,
+            'amount' => $final_total,
+            'status' => 'cancelled',
+            'reason' => '',
+            'created_at' => date('Y-m-d H:i:s'),
+        ];
+
         echo json_encode([
             'success' => true,
             'order_id' => $razorpayOrder['id'],
             'internal_id' => $internal_order_id,
+            'order_number' => $order_number,
             'amount' => $orderData['amount'],
             'currency' => RAZORPAY_CURRENCY,
             'key' => RAZORPAY_KEY_ID,
@@ -161,6 +184,74 @@ if ($action === 'create_order') {
     } else {
         echo json_encode(['success' => false, 'message' => $error]);
     }
+} elseif ($action === 'mark_failed') {
+    require_once '../includes/functions.php';
+    $conn = get_db_connection();
+
+    $internal_id = (int)($_POST['internal_id'] ?? 0);
+    $status = strtolower(trim((string)($_POST['status'] ?? 'cancelled')));
+    if (!in_array($status, ['cancelled', 'failed', 'verification_failed'], true)) {
+        $status = 'cancelled';
+    }
+    $reason = trim(substr(sanitize_input($_POST['reason'] ?? ''), 0, 250));
+    $error_code = trim(substr(sanitize_input($_POST['error_code'] ?? ''), 0, 80));
+    $failed_payment_id = trim(substr(sanitize_input($_POST['razorpay_payment_id'] ?? ''), 0, 120));
+
+    $session_issue = $_SESSION['last_payment_issue'] ?? null;
+    $order_number = is_array($session_issue) ? ($session_issue['order_number'] ?? '') : '';
+    $amount = is_array($session_issue) ? ($session_issue['amount'] ?? null) : null;
+
+    if ($internal_id > 0) {
+        $order = fetch_one("SELECT id, user_id, order_number, total, order_status, payment_status FROM orders WHERE id = ?", [$internal_id]);
+        if ($order) {
+            $is_session_owner = is_array($session_issue) && ((int)($session_issue['order_id'] ?? 0) === $internal_id);
+            $is_user_owner = is_logged_in() && !empty($order['user_id']) && ((int)$order['user_id'] === (int)$_SESSION['user_id']);
+
+            if (($is_session_owner || $is_user_owner || is_admin()) && $order['order_status'] === 'pending_payment' && $order['payment_status'] !== 'paid') {
+                $db_pay_status = ($status === 'cancelled') ? 'cancelled' : 'failed';
+                $stmt_upd = $conn->prepare("UPDATE orders SET payment_status = ? WHERE id = ? AND order_status = 'pending_payment'");
+                $stmt_upd->bind_param("si", $db_pay_status, $internal_id);
+                $stmt_upd->execute();
+
+                $history_note = ($status === 'cancelled')
+                    ? 'Payment window closed before completion by customer.'
+                    : ('Online payment incomplete: ' . ($reason !== '' ? $reason : 'Gateway declined or interrupted'));
+                if ($error_code !== '') {
+                    $history_note .= " [$error_code]";
+                }
+                if ($failed_payment_id !== '') {
+                    $history_note .= " (Ref: $failed_payment_id)";
+                }
+                execute_query("INSERT INTO order_status_history (order_id, status, notes) VALUES (?, 'pending_payment', ?)", [$internal_id, $history_note]);
+
+                $order_number = $order['order_number'];
+                $amount = $order['total'];
+            }
+        }
+    }
+
+    $_SESSION['last_payment_issue'] = [
+        'order_id' => $internal_id,
+        'order_number' => $order_number,
+        'amount' => $amount,
+        'status' => $status,
+        'reason' => $reason,
+        'error_code' => $error_code,
+        'created_at' => date('Y-m-d H:i:s'),
+    ];
+
+    $redirect_url = get_url('payment-failed') . '?status=' . urlencode($status);
+    if ($internal_id > 0) {
+        $redirect_url .= '&id=' . $internal_id;
+    }
+    if ($order_number !== '') {
+        $redirect_url .= '&num=' . urlencode($order_number);
+    }
+
+    echo json_encode([
+        'success' => true,
+        'redirect_url' => $redirect_url,
+    ]);
 }
 ?>
 

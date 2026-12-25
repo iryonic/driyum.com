@@ -6,10 +6,10 @@ require_once '../includes/functions.php';
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $pincode = $_POST['pincode'] ?? '';
-    
-    if (empty($pincode)) {
-        echo json_encode(['success' => false, 'message' => 'Pincode is required']);
+    $pincode = preg_replace('/\s+/', '', (string)($_POST['pincode'] ?? ''));
+
+    if (!preg_match('/^[1-9][0-9]{5}$/', $pincode)) {
+        echo json_encode(['success' => false, 'message' => 'Enter a valid 6-digit Indian PIN code (e.g. 190001).']);
         exit;
     }
     $_SESSION['shipping_zip'] = $pincode;
