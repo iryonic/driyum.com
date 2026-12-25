@@ -406,11 +406,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <?php 
+    <?php
     $page_title = 'Secure Checkout';
-    include 'includes/head.php'; 
+    $load_swiper = false;
+    $load_gsap = false;
+    $load_storefront_js = false;
+    $load_chunky_css = $show_choice_modal;
+    $minimal_fonts = true;
+    $preconnect_razorpay = true;
+    include 'includes/head.php';
     ?>
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <style>
         .checkout-step { display: none; }
         .checkout-step.active { display: block; }
@@ -839,7 +844,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                         ?>
                         <div class="flex gap-3.5 items-center py-3 first:pt-0 last:pb-0">
                             <div class="w-14 h-14 bg-slate-50 rounded-xl border border-slate-200/70 p-1 flex-shrink-0 overflow-hidden">
-                                <img src="<?php echo htmlspecialchars(get_product_image_url($p['image'])); ?>" onerror="this.src='<?php echo htmlspecialchars(get_url('assets/images/placeholder.png')); ?>';" class="w-full h-full object-contain rounded-lg" alt="<?php echo htmlspecialchars($p['name']); ?>">
+                                <img src="<?php echo htmlspecialchars(get_product_image_url($p['image'])); ?>" loading="lazy" decoding="async" width="56" height="56" onerror="this.src='<?php echo htmlspecialchars(get_url('assets/images/placeholder.png')); ?>';" class="w-full h-full object-contain rounded-lg" alt="<?php echo htmlspecialchars($p['name']); ?>">
                             </div>
                             <div class="flex-1 min-w-0">
                                 <h4 class="font-heading font-semibold text-xs sm:text-sm text-slate-900 truncate"><?php echo htmlspecialchars($p['name']); ?></h4>
@@ -935,7 +940,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     <!-- GHOST CHECKOUT CHOICE MODAL -->
     <?php if($show_choice_modal): ?>
     <div id="checkout-choice-overlay" class="fixed inset-0 z-[200] flex items-center justify-center p-4">
-        <div class="absolute inset-0 bg-black/60 backdrop-blur-xl"></div>
+        <div class="absolute inset-0 bg-slate-900/65 backdrop-blur-sm"></div>
         
         <div class="relative bg-white rounded-[32px] md:rounded-[50px] w-full max-w-4xl max-h-[90vh] md:max-h-auto overflow-y-auto shadow-2xl anim-slide border-4 border-white no-scrollbar">
             <!-- Close Button (Back to Cart) -->
@@ -967,8 +972,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
 
                 <!-- Section 2: Guest Checkout -->
                 <div class="flex-1 p-6 sm:p-10 md:p-14 bg-white flex flex-col justify-center relative overflow-hidden text-center md:text-left">
-                    <!-- Decor -->
-                    <div class="absolute -right-10 -top-10 w-40 h-40 bg-gray-50 rounded-full blur-3xl opacity-50 pointer-events-none"></div>
                     
                     <div class="w-12 h-12 sm:w-16 sm:h-16 bg-white border-2 border-gray-100 rounded-2xl md:rounded-3xl flex items-center justify-center text-gray-400 text-xl sm:text-3xl shadow-sm mb-4 sm:mb-8 -rotate-3 mx-auto md:mx-0">
                         <i class="fas fa-ghost"></i>
@@ -1294,6 +1297,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                 .join(', ');
         }
 
+        let razorpaySdkPromise = null;
+        function loadRazorpaySdk() {
+            if (typeof window.Razorpay !== 'undefined') {
+                return Promise.resolve();
+            }
+            if (razorpaySdkPromise) {
+                return razorpaySdkPromise;
+            }
+            razorpaySdkPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                script.async = true;
+                script.onload = () => resolve();
+                script.onerror = () => {
+                    razorpaySdkPromise = null;
+                    reject(new Error('Unable to load Razorpay SDK.'));
+                };
+                document.head.appendChild(script);
+            });
+            return razorpaySdkPromise;
+        }
+
         function goToStep(n) {
             if (n === 2) {
                 const check = validateAllStep1(true);
@@ -1315,6 +1340,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     return;
                 }
                 updateStep2AddressPreview();
+                if (document.getElementById('pay-razorpay')) {
+                    loadRazorpaySdk().catch(() => {});
+                }
             }
 
             document.querySelectorAll('.checkout-step').forEach(s => s.classList.remove('active'));
@@ -1396,7 +1424,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     const fd = new FormData(form);
                     fd.append('shipping_cost', document.getElementById('shipping_cost_input').value);
 
-                    const res = await fetch(BASE_URL + 'api/razorpay.php?action=create_order', { method: 'POST', body: fd });
+                    const [, res] = await Promise.all([
+                        loadRazorpaySdk(),
+                        fetch(BASE_URL + 'api/razorpay.php?action=create_order', { method: 'POST', body: fd })
+                    ]);
                     const rData = await res.json();
 
                     if (!rData.success) {
@@ -1533,7 +1564,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         }
 
         document.querySelectorAll('.payment-radio').forEach(radio => {
-            radio.addEventListener('change', syncPaymentSelectionUI);
+            radio.addEventListener('change', () => {
+                syncPaymentSelectionUI();
+                if (radio.checked && radio.value === 'razorpay') {
+                    loadRazorpaySdk().catch(() => {});
+                }
+            });
         });
         syncPaymentSelectionUI();
 
@@ -1779,7 +1815,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                         html += `
                             <div class="flex-none w-[160px] sm:w-[175px] snap-start bg-white rounded-2xl p-3 border border-slate-200/80 hover:border-[#004F42] shadow-sm transition-colors flex flex-col">
                                 <div class="aspect-square bg-slate-50 rounded-xl mb-3 overflow-hidden relative ${isOutOfStock ? 'grayscale opacity-60' : ''}">
-                                    <img src="${imgSrc}" class="w-full h-full object-contain p-1.5" onerror="this.onerror=null;this.src='${fallbackSvg}'" alt="${cleanName}">
+                                    <img src="${imgSrc}" loading="lazy" decoding="async" class="w-full h-full object-contain p-1.5" onerror="this.onerror=null;this.src='${fallbackSvg}'" alt="${cleanName}">
                                     ${isOutOfStock ? '<div class="absolute inset-0 bg-white/70 flex items-center justify-center font-bold text-xs text-rose-600">Sold out</div>' : ''}
                                     ${isLowStock ? '<span class="absolute top-2 left-2 bg-amber-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded-md tabular-nums">Only ' + parseInt(p.stock, 10) + ' left</span>' : ''}
                                 </div>
@@ -1894,12 +1930,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             }
 
             const zipInput = document.getElementById('zip_input');
+            const urlParams = new URLSearchParams(window.location.search);
+            const wantsPaymentStep = urlParams.get('step') === 'payment' && !hasServerErrors;
+
             if (zipInput && zipInput.value.trim().length === 6) {
-                await fetchShippingMethods();
+                if (wantsPaymentStep) {
+                    await fetchShippingMethods();
+                } else {
+                    fetchShippingMethods();
+                }
             }
 
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.get('step') === 'payment' && !hasServerErrors) {
+            if (wantsPaymentStep) {
                 const step1Res = validateAllStep1(false);
                 const zipReady = !zipInput || shippingState.serviceable;
                 if (step1Res && step1Res.valid && zipReady && typeof goToStep === 'function') {

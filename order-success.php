@@ -87,6 +87,10 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <?php
     $page_title = 'Order Confirmed';
     $page_description = 'Your Driyum order is confirmed and being packed fresh.';
+    $load_swiper = false;
+    $load_gsap = false;
+    $load_storefront_js = false;
+    $load_chunky_css = false;
     include 'includes/head.php';
     ?>
     <style>

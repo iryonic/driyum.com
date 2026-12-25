@@ -14,6 +14,13 @@ if (!isset($page_title) && isset($title)) $page_title = $title;
 if (!isset($page_description) && isset($description)) $page_description = $description;
 
 require_once __DIR__ . '/activity_tracker.php';
+
+$load_swiper = $load_swiper ?? true;
+$load_gsap = $load_gsap ?? true;
+$load_storefront_js = $load_storefront_js ?? true;
+$load_chunky_css = $load_chunky_css ?? true;
+$minimal_fonts = $minimal_fonts ?? false;
+$preconnect_razorpay = $preconnect_razorpay ?? false;
 ?>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -21,10 +28,20 @@ require_once __DIR__ . '/activity_tracker.php';
 <link rel="apple-touch-icon" href="<?php echo get_url('assets/images/logoicon.png'); ?>">
 
 <!-- Critical Resource Preconnects -->
+<link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<?php if ($preconnect_razorpay): ?>
+<link rel="dns-prefetch" href="https://checkout.razorpay.com">
+<link rel="preconnect" href="https://checkout.razorpay.com" crossorigin>
+<?php endif; ?>
+<?php if ($minimal_fonts): ?>
+<link rel="preload" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet"></noscript>
+<?php else: ?>
 <link href="https://fonts.googleapis.com/css2?family=Delius&family=Figtree:wght@300..900&family=Montserrat:wght@100..900&family=Outfit:wght@100..900&display=swap" rel="stylesheet">
+<?php endif; ?>
 
 <script>
     window.APP_CONFIG = {
@@ -71,20 +88,28 @@ if (function_exists('render_seo_tags')) {
 <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
 
-<link rel="stylesheet" href="<?php echo get_url('assets/css/chunky.css'); ?>?v=<?php echo filemtime(__DIR__ . '/../assets/css/chunky.css'); ?>">
+<?php if ($load_chunky_css): ?>
+<link rel="stylesheet" href="<?php echo get_url('assets/css/chunky.css'); ?>?v=<?php echo @filemtime(__DIR__ . '/../assets/css/chunky.css') ?: 1; ?>">
+<?php endif; ?>
+<?php if ($load_swiper): ?>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+<?php endif; ?>
 
+<?php if ($load_gsap): ?>
 <!-- GSAP Animation Engine -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<?php endif; ?>
 
 <!-- JS Config & Core Logic -->
 <script>
     const BASE_URL = "<?php echo get_url(''); ?>";
     const FREE_SHIPPING_THRESHOLD = <?php echo get_setting('free_shipping_threshold', 499); ?>;
 </script>
-<script src="<?php echo get_url('assets/js/dialogs.js'); ?>?v=<?php echo time(); ?>"></script>
-<script src="<?php echo get_url('assets/js/chunky.js'); ?>?v=<?php echo time(); ?>" defer></script>
+<?php if ($load_storefront_js): ?>
+<script src="<?php echo get_url('assets/js/dialogs.js'); ?>?v=<?php echo @filemtime(__DIR__ . '/../assets/js/dialogs.js') ?: 1; ?>"></script>
+<script src="<?php echo get_url('assets/js/chunky.js'); ?>?v=<?php echo @filemtime(__DIR__ . '/../assets/js/chunky.js') ?: 1; ?>" defer></script>
+<?php endif; ?>
 
 

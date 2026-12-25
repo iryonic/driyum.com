@@ -59,7 +59,7 @@ while($row = $products_result->fetch_assoc()) {
     $items_html .= '
     <div class="flex gap-3.5 items-center py-3 first:pt-0 last:pb-0">
         <div class="w-14 h-14 bg-slate-50 rounded-xl border border-slate-200/70 p-1 flex-shrink-0 overflow-hidden">
-            <img src="' . $img_src . '" onerror="this.src=\'' . $fallback_src . '\'" class="w-full h-full object-contain rounded-lg" alt="' . $safe_name . '">
+            <img src="' . $img_src . '" loading="lazy" decoding="async" width="56" height="56" onerror="this.src=\'' . $fallback_src . '\'" class="w-full h-full object-contain rounded-lg" alt="' . $safe_name . '">
         </div>
         <div class="flex-1 min-w-0">
             <h4 class="font-heading font-semibold text-xs sm:text-sm text-slate-900 truncate">' . $safe_name . '</h4>

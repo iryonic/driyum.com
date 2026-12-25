@@ -208,12 +208,26 @@ function get_flash_message() {
 }
 
 function get_setting($key, $default = null) {
-    $res = fetch_one("SELECT value FROM settings WHERE `key` = ?", [$key]);
-    return $res ? $res['value'] : $default;
+    static $settings_cache = null;
+    if ($settings_cache === null || !empty($GLOBALS['__driyum_settings_dirty'])) {
+        $GLOBALS['__driyum_settings_dirty'] = false;
+        $settings_cache = [];
+        $rows = fetch_all("SELECT `key`, value FROM settings");
+        if (is_array($rows)) {
+            foreach ($rows as $row) {
+                $settings_cache[$row['key']] = $row['value'];
+            }
+        }
+    }
+    if (array_key_exists($key, $settings_cache)) {
+        return $settings_cache[$key];
+    }
+    return $default;
 }
 
 function update_setting($key, $value) {
     execute_query("INSERT INTO settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = ?", [$key, $value, $value]);
+    $GLOBALS['__driyum_settings_dirty'] = true;
 }
 
 /**

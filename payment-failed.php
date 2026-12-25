@@ -56,6 +56,11 @@ $emblem_fill_color = $is_gateway_failure ? '#E11D48' : '#D97706';
     <?php
     $page_title = $headline;
     $page_description = 'Your payment was not completed. Retry payment or choose Cash on Delivery.';
+    $load_swiper = false;
+    $load_gsap = false;
+    $load_storefront_js = false;
+    $load_chunky_css = false;
+    $minimal_fonts = true;
     include 'includes/head.php';
     ?>
     <style>
