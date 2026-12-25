@@ -44,9 +44,13 @@ $cats = $pagination['records'];
             <div>
                 <!-- Top Row: Icon + Actions -->
                 <div class="flex items-start justify-between gap-3 mb-3.5">
+                    <?php
+                    $cat_thumb = !empty($c['image']) ? get_product_image_url($c['image']) : '';
+                    $has_cat_thumb = ($cat_thumb !== '' && strpos($cat_thumb, 'placeholder.png') === false);
+                    ?>
                     <div class="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center p-1.5 shrink-0 group-hover:border-[#004f42] transition-colors overflow-hidden">
-                        <?php if($c['image']): ?>
-                            <img src="../<?php echo $c['image']; ?>" class="w-full h-full object-contain" alt="<?php echo htmlspecialchars($c['name']); ?>">
+                        <?php if ($has_cat_thumb): ?>
+                            <img src="<?php echo htmlspecialchars($cat_thumb); ?>" class="w-full h-full object-contain" alt="<?php echo htmlspecialchars($c['name']); ?>">
                         <?php else: ?>
                             <i class="fas fa-shapes text-slate-300 text-lg"></i>
                         <?php endif; ?>
